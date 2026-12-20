@@ -5,6 +5,7 @@
 //Add new integrations here
 #ifndef SMALL_FLASH_DEVICE
 #include "DEYE-BOS-CAN.h"
+#include "FELICITY-TREX-CAN.h"
 #include "GIVENERGY-LV-RS485.h"
 #endif
 
@@ -123,6 +124,9 @@ extern const char* name_for_inverter_type(InverterProtocolType type) {
     case InverterProtocolType::DeyeBOS:
       return DeyeBOSInverter::Name;
 
+    case InverterProtocolType::FelicityTRex:
+      return FelicityTRexInverter::Name;
+
     case InverterProtocolType::GivEnergyLV485:
       return GivEnergyLvRs485Inverter::Name;
 #endif
@@ -227,6 +231,10 @@ bool setup_inverter() {
     //Add new integrations here:
     case InverterProtocolType::DeyeBOS:
       inverter = new DeyeBOSInverter();
+      break;
+
+    case InverterProtocolType::FelicityTRex:
+      inverter = new FelicityTRexInverter();
       break;
 
     case InverterProtocolType::GivEnergyLV485:
