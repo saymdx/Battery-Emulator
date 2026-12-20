@@ -24,9 +24,9 @@ class DeyeBOSInverter : public CanInverterProtocol {
   void update_values();
   void transmit_can(unsigned long currentMillis);
   void map_can_frame_to_variable(CAN_frame rx_frame);
-  static constexpr const char* Name = "Felicity T-Rex";
+  static constexpr const char* Name = "Deye BOS protocol via CAN";
 
- private:
+ protected:
   void send_challenge_response(const CAN_frame& challenge, uint32_t response_id);
 
   /* System description reported in 0x7320. Settings in the web UI override these:
