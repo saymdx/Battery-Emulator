@@ -33,6 +33,7 @@ enum class InverterProtocolType {
   //As of 2027, all new protocols are feature gated from the small flash devices
   DeyeBOS = 26,
   GivEnergyLV485 = 27,
+  FelicityTRex = 28,
 #endif
   Highest
 };
