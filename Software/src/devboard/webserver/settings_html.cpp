@@ -2269,6 +2269,8 @@ String qnhck_zero_text(uint16_t zero_mV) {
   }
   </script>
 
+<div id='generalPage' style='display:none'>
+  <div style='text-align:center;margin-bottom:10px'><button type='button' onclick="location.href='/settings'">&larr; Current &amp; limits</button></div>
 <div style='background-color: #404E47; padding: 10px; margin-bottom: 10px; border-radius: 50px'>
         <form action='saveSettings' method='post' onsubmit='return validateWebAuthPassword() && validateBatteryInterfaces() && confirmBmsRestart()'>
 
@@ -2898,7 +2900,11 @@ String qnhck_zero_text(uint16_t zero_mV) {
 
         </form>
     </div>
+  <button onclick="askFactoryReset()">Factory reset</button>
+</div>
 
+<div id='mainPage'>
+  <div style='text-align:center;margin-bottom:10px'><button type='button' onclick="location.href='/settings?page=general'">General settings &rarr;</button></div>
     <div style='background-color: #333; padding: 10px; margin-bottom: 10px; border-radius: 50px' class="needs-hw">
 
       <h4>Battery%BATTERYNUM% interface: <span id='Battery'>%BATTERYINTF%</span></h4>
@@ -2963,7 +2969,11 @@ String qnhck_zero_text(uint16_t zero_mV) {
     
   </div>
 
-  <button onclick="askFactoryReset()">Factory reset</button>
+  <script>
+  (function(){var g=location.search.indexOf('page=general')>=0;
+  document.getElementById('generalPage').style.display=g?'block':'none';
+  document.getElementById('mainPage').style.display=g?'none':'block';})();
+  </script>
 
 )rawliteral"
 

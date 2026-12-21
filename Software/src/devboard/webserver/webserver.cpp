@@ -979,7 +979,7 @@ void init_webserver() {
         }
 
         settingsUpdated = settings.were_settings_updated();
-        request->redirect("/settings");
+        request->redirect("/settings?page=general");
       });
 
   auto update_string = [](const char* route, std::function<void(String)> setter,
