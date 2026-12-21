@@ -2,7 +2,7 @@ name: 🔋 Compile Common Images
 
 on:
   push:
-    branches: [main]
+    branches: [main, felicity-can485]
   pull_request:
   workflow_call:
     inputs:
@@ -23,10 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - board_name: "Lilygo T-CAN485"
-            pio_env: "lilygo_330"
-          - board_name: "Lilygo T-2CAN"
-            pio_env: "lilygo_2CAN_330"
+          - board_name: "Lilygo T-CAN485 Felicity"
+            pio_env: "lilygo_felicity_330"
 
     steps:
     - uses: actions/checkout@v7
