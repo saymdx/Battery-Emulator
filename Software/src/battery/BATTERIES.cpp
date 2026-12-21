@@ -73,6 +73,10 @@ Battery* battery2 = nullptr;
 Battery* battery3 = nullptr;
 
 std::vector<BatteryType> supported_battery_types() {
+#ifdef FELICITY_LITE
+  // Tesla only in the Felicity T-CAN485 build
+  return {BatteryType::None, BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX, BatteryType::TeslaLegacy};
+#else
   std::vector<BatteryType> types;
 
   for (int i = 0; i < (int)BatteryType::Highest; i++) {
@@ -80,6 +84,7 @@ std::vector<BatteryType> supported_battery_types() {
   }
 
   return types;
+#endif
 }
 
 const char* name_for_chemistry(battery_chemistry_enum chem) {
@@ -292,6 +297,17 @@ String byd_cell_balance_times_json(uint8_t index) {
 }
 
 Battery* create_battery(BatteryType type) {
+#ifdef FELICITY_LITE
+  switch (type) {
+    case BatteryType::TeslaModel3Y:
+    case BatteryType::TeslaModelSX:
+      return new TeslaBattery();
+    case BatteryType::TeslaLegacy:
+      return new TeslaLegacyBattery();
+    default:
+      return nullptr;
+  }
+#else
   switch (type) {
     case BatteryType::None:
       return nullptr;
@@ -423,6 +439,7 @@ Battery* create_battery(BatteryType type) {
     default:
       return nullptr;
   }
+#endif
 }
 
 // The integrations that can be instantiated a second time on a separate
@@ -584,6 +601,16 @@ void setup_battery() {
     if (!battery_supports_double(user_selected_battery_type)) {
       DEBUG_PRINTF("User tried enabling double battery on non-supported integration!\n");
     } else {
+#ifdef FELICITY_LITE
+      switch (user_selected_battery_type) {
+        case BatteryType::TeslaModel3Y:
+        case BatteryType::TeslaModelSX:
+          battery2 = new TeslaBattery(&datalayer.battery2, &datalayer_extended.tesla_2, can_config.battery_double);
+          break;
+        default:
+          break;
+      }
+#else
       switch (user_selected_battery_type) {
         case BatteryType::BoltAmpera:
           battery2 = new BoltAmperaBattery(&datalayer.battery2, can_config.battery_double);
@@ -656,6 +683,7 @@ void setup_battery() {
         default:
           break;
       }
+#endif
     }
 
     if (battery2) {
@@ -668,6 +696,7 @@ void setup_battery() {
     if (!battery_supports_triple(user_selected_battery_type)) {
       DEBUG_PRINTF("User tried enabling triple battery on non-supported integration!\n");
     } else {
+#ifndef FELICITY_LITE
       switch (user_selected_battery_type) {
         case BatteryType::NissanLeaf:
           battery3 =
@@ -692,6 +721,7 @@ void setup_battery() {
         default:
           break;
       }
+#endif
     }
 
     if (battery3) {

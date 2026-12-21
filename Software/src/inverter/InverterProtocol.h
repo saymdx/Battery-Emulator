@@ -29,10 +29,14 @@ enum class InverterProtocolType {
   PylonLV485 = 23,
   SmaSBSByd = 24,
   FoxessEp = 25,
+#if !defined(SMALL_FLASH_DEVICE) || defined(FELICITY_LITE)
+  DeyeBOS = 26,
+#endif
 #ifndef SMALL_FLASH_DEVICE
   //As of 2027, all new protocols are feature gated from the small flash devices
-  DeyeBOS = 26,
   GivEnergyLV485 = 27,
+#endif
+#if !defined(SMALL_FLASH_DEVICE) || defined(FELICITY_LITE)
   FelicityTRex = 28,
 #endif
   Highest
