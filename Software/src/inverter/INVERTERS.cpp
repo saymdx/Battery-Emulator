@@ -3,9 +3,11 @@
 
 //As of 2027, all new protocols are feature gated from the small flash devices
 //Add new integrations here
-#ifndef SMALL_FLASH_DEVICE
+#if !defined(SMALL_FLASH_DEVICE) || defined(FELICITY_LITE)
 #include "DEYE-BOS-CAN.h"
 #include "FELICITY-TREX-CAN.h"
+#endif
+#ifndef SMALL_FLASH_DEVICE
 #include "GIVENERGY-LV-RS485.h"
 #endif
 
@@ -78,6 +80,12 @@ std::string user_selected_givenergy_lv_serial;  //Battery serial for GivEnergy L
 #endif                                          // SMALL_FLASH_DEVICE
 
 std::vector<InverterProtocolType> supported_inverter_protocols() {
+#ifdef FELICITY_LITE
+  // Reduced protocol list for the Felicity T-CAN485 build
+  return {InverterProtocolType::None,      InverterProtocolType::BydCan,       InverterProtocolType::BydModbus,
+          InverterProtocolType::Kostal,    InverterProtocolType::SmaBydHvs,    InverterProtocolType::SmaSBSByd,
+          InverterProtocolType::Pylon,     InverterProtocolType::DeyeBOS,      InverterProtocolType::FelicityTRex};
+#else
   std::vector<InverterProtocolType> types;
 
   for (int i = 0; i < (int)InverterProtocolType::Highest; i++) {
@@ -85,6 +93,7 @@ std::vector<InverterProtocolType> supported_inverter_protocols() {
   }
 
   return types;
+#endif
 }
 
 bool inverter_type_uses_rs485(InverterProtocolType type) {
@@ -119,14 +128,15 @@ extern const char* name_for_inverter_type(InverterProtocolType type) {
       return "None";
 
       //As of 2027, all new protocols are feature gated from the small flash devices
-#ifndef SMALL_FLASH_DEVICE
+#if !defined(SMALL_FLASH_DEVICE) || defined(FELICITY_LITE)
     //Add new integrations here:
     case InverterProtocolType::DeyeBOS:
       return DeyeBOSInverter::Name;
 
     case InverterProtocolType::FelicityTRex:
       return FelicityTRexInverter::Name;
-
+#endif
+#ifndef SMALL_FLASH_DEVICE
     case InverterProtocolType::GivEnergyLV485:
       return GivEnergyLvRs485Inverter::Name;
 #endif
@@ -224,6 +234,40 @@ bool setup_inverter() {
     return true;
   }
 
+#ifdef FELICITY_LITE
+  // Only the protocols offered by supported_inverter_protocols(), so the rest is left out of the image
+  switch (user_selected_inverter_protocol) {
+    case InverterProtocolType::BydCan:
+      inverter = new BydCanInverter();
+      break;
+    case InverterProtocolType::BydModbus:
+      inverter = new BydModbusInverter();
+      break;
+    case InverterProtocolType::Kostal:
+      inverter = new KostalInverterProtocol();
+      break;
+    case InverterProtocolType::SmaBydHvs:
+      inverter = new SmaBydHvsInverter();
+      break;
+    case InverterProtocolType::SmaSBSByd:
+      inverter = new SmaSBSBydHvsInverter();
+      break;
+    case InverterProtocolType::Pylon:
+      inverter = new PylonInverter();
+      break;
+    case InverterProtocolType::DeyeBOS:
+      inverter = new DeyeBOSInverter();
+      break;
+    case InverterProtocolType::FelicityTRex:
+      inverter = new FelicityTRexInverter();
+      break;
+    case InverterProtocolType::None:
+      return true;
+    default:
+      inverter = nullptr;
+      break;
+  }
+#else
   switch (user_selected_inverter_protocol) {
 
     //As of 2027, all new protocols are feature gated from the small flash devices
@@ -345,6 +389,7 @@ bool setup_inverter() {
       inverter = nullptr;  // Or handle as error
       break;
   }
+#endif
 
   if (inverter) {
     return inverter->setup();
