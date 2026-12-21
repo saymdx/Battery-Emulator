@@ -25,6 +25,8 @@ jobs:
         include:
           - board_name: "Lilygo T-CAN485 Felicity"
             pio_env: "lilygo_felicity_330"
+          - board_name: "Lilygo T-2CAN Felicity"
+            pio_env: "lilygo_2CAN_330"
 
     steps:
     - uses: actions/checkout@v7
