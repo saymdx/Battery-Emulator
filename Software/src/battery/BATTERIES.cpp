@@ -74,12 +74,10 @@ Battery* battery2 = nullptr;
 Battery* battery3 = nullptr;
 
 std::vector<BatteryType> supported_battery_types() {
-#if defined(FORD_LITE)
-  // Ford only in the Ford T-CAN485 build
-  return {BatteryType::None, BatteryType::FordF150Lightning, BatteryType::FordMachE};
-#elif defined(FELICITY_LITE)
-  // Tesla only in the Felicity T-CAN485 build
-  return {BatteryType::None, BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX, BatteryType::TeslaLegacy};
+#ifdef SELECTED_ONLY
+  // The batteries kept in the T-CAN485 and T-2CAN images
+  return {BatteryType::None,     BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX,
+          BatteryType::VolvoSpa, BatteryType::FordMachE,    BatteryType::FordF150Lightning};
 #else
   std::vector<BatteryType> types;
 
@@ -303,22 +301,18 @@ String byd_cell_balance_times_json(uint8_t index) {
 }
 
 Battery* create_battery(BatteryType type) {
-#if defined(FORD_LITE)
-  switch (type) {
-    case BatteryType::FordF150Lightning:
-      return new FordF150LightningBattery();
-    case BatteryType::FordMachE:
-      return new FordMachEBattery();
-    default:
-      return nullptr;
-  }
-#elif defined(FELICITY_LITE)
+#ifdef SELECTED_ONLY
+  // Only the types offered by supported_battery_types(), so the rest is left out of the image
   switch (type) {
     case BatteryType::TeslaModel3Y:
     case BatteryType::TeslaModelSX:
       return new TeslaBattery();
-    case BatteryType::TeslaLegacy:
-      return new TeslaLegacyBattery();
+    case BatteryType::VolvoSpa:
+      return new VolvoSpaBattery();
+    case BatteryType::FordMachE:
+      return new FordMachEBattery();
+    case BatteryType::FordF150Lightning:
+      return new FordF150LightningBattery();
     default:
       return nullptr;
   }
@@ -619,9 +613,7 @@ void setup_battery() {
     if (!battery_supports_double(user_selected_battery_type)) {
       DEBUG_PRINTF("User tried enabling double battery on non-supported integration!\n");
     } else {
-#if defined(FORD_LITE)
-      // The Ford integrations do not support a second pack
-#elif defined(FELICITY_LITE)
+#ifdef SELECTED_ONLY
       switch (user_selected_battery_type) {
         case BatteryType::TeslaModel3Y:
         case BatteryType::TeslaModelSX:
@@ -716,7 +708,7 @@ void setup_battery() {
     if (!battery_supports_triple(user_selected_battery_type)) {
       DEBUG_PRINTF("User tried enabling triple battery on non-supported integration!\n");
     } else {
-#ifndef FELICITY_LITE
+#ifndef SELECTED_ONLY
       switch (user_selected_battery_type) {
         case BatteryType::NissanLeaf:
           battery3 =
