@@ -3,7 +3,7 @@
 
 //As of 2027, all new protocols are feature gated from the small flash devices
 //Add new integrations here
-#if !defined(SMALL_FLASH_DEVICE) || defined(FELICITY_LITE)
+#if !defined(SMALL_FLASH_DEVICE) || defined(SELECTED_ONLY)
 #include "DEYE-BOS-CAN.h"
 #include "FELICITY-TREX-CAN.h"
 #endif
@@ -80,11 +80,10 @@ std::string user_selected_givenergy_lv_serial;  //Battery serial for GivEnergy L
 #endif                                          // SMALL_FLASH_DEVICE
 
 std::vector<InverterProtocolType> supported_inverter_protocols() {
-#ifdef FELICITY_LITE
-  // Reduced protocol list for the Felicity T-CAN485 build
-  return {InverterProtocolType::None,      InverterProtocolType::BydCan,       InverterProtocolType::BydModbus,
-          InverterProtocolType::Kostal,    InverterProtocolType::SmaBydHvs,    InverterProtocolType::SmaSBSByd,
-          InverterProtocolType::Pylon,     InverterProtocolType::DeyeBOS,      InverterProtocolType::FelicityTRex};
+#ifdef SELECTED_ONLY
+  // The protocols kept in the T-CAN485 and T-2CAN images
+  return {InverterProtocolType::None, InverterProtocolType::BydCan, InverterProtocolType::Pylon,
+          InverterProtocolType::DeyeBOS, InverterProtocolType::FelicityTRex};
 #else
   std::vector<InverterProtocolType> types;
 
@@ -128,7 +127,7 @@ extern const char* name_for_inverter_type(InverterProtocolType type) {
       return "None";
 
       //As of 2027, all new protocols are feature gated from the small flash devices
-#if !defined(SMALL_FLASH_DEVICE) || defined(FELICITY_LITE)
+#if !defined(SMALL_FLASH_DEVICE) || defined(SELECTED_ONLY)
     //Add new integrations here:
     case InverterProtocolType::DeyeBOS:
       return DeyeBOSInverter::Name;
@@ -234,23 +233,11 @@ bool setup_inverter() {
     return true;
   }
 
-#ifdef FELICITY_LITE
+#ifdef SELECTED_ONLY
   // Only the protocols offered by supported_inverter_protocols(), so the rest is left out of the image
   switch (user_selected_inverter_protocol) {
     case InverterProtocolType::BydCan:
       inverter = new BydCanInverter();
-      break;
-    case InverterProtocolType::BydModbus:
-      inverter = new BydModbusInverter();
-      break;
-    case InverterProtocolType::Kostal:
-      inverter = new KostalInverterProtocol();
-      break;
-    case InverterProtocolType::SmaBydHvs:
-      inverter = new SmaBydHvsInverter();
-      break;
-    case InverterProtocolType::SmaSBSByd:
-      inverter = new SmaSBSBydHvsInverter();
       break;
     case InverterProtocolType::Pylon:
       inverter = new PylonInverter();
