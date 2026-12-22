@@ -47,7 +47,7 @@ String debug_logger_processor(void) {
   content += "body { max-width: none; padding: 0 12px 16px; }";
   // One row however narrow the screen: the long log lines make the page scroll sideways anyway.
   content += ".subnav { flex-wrap: nowrap; width: max-content; min-width: 100%; }";
-  content += "pre { background: #0E2540; padding: 14px; border-radius: 14px; width: max-content; min-width: 100%; "
+  content += "pre { background: var(--k3); padding: 14px; border-radius: 14px; width: max-content; min-width: 100%; "
              "box-sizing: border-box; }";
   content += "</style>";
   content += INDEX_HTML_NAV_START;

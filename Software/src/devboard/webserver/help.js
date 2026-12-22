@@ -31,12 +31,12 @@
 
   var style = document.createElement('style');
   style.textContent =
-    '.hi,.hi:hover{background:none;border:0;margin:0;padding:8px 4px;min-height:0;color:#8CC4F7;font:inherit;cursor:pointer}' +
-    '.hi[aria-expanded=true]{color:#F2B84B}' +
+    '.hi,.hi:hover{background:none;border:0;margin:0;padding:8px 4px;min-height:0;color:var(--k11);font:inherit;cursor:pointer}' +
+    '.hi[aria-expanded=true]{color:var(--k20)}' +
     '.hw{display:grid;grid-template-columns:minmax(0,1fr) 1.6em;align-items:center}' +
     '.hw>[type=checkbox]{justify-self:start}.hw>.hi{margin:0;justify-self:end}' +
-    '.hb{grid-column:1/-1;margin:6px 0;padding:8px 10px;border-radius:8px;background:#0A1C31;color:#D6E8FA;' +
-    'font-size:.9em;font-weight:400;line-height:1.4;text-align:left}.hb a{color:#8CC4F7}';
+    '.hb{grid-column:1/-1;margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--k8);color:var(--k15);' +
+    'font-size:.9em;font-weight:400;line-height:1.4;text-align:left}.hb a{color:var(--k11)}';
   document.head.appendChild(style);
 
   // Remembers which boxes are open for the rest of the browser session.

@@ -40,12 +40,12 @@ class BatteryHtmlRenderer {
     content.reserve(3300 + dtc.dtc_count * 320);
     // Underline hugs the title instead of spanning the page
     content +=
-        "<h4 style='margin:20px auto 0;width:fit-content;color:#fff;border-bottom:2px solid #4DA3F0;"
+        "<h4 style='margin:20px auto 0;width:fit-content;color:#fff;border-bottom:2px solid var(--k9);"
         "padding-bottom:5px;'>&#128295; Diagnostic Trouble Codes</h4>";
     if (dtc.dtc_last_read_millis == 0) {
       content += "<p style='color:#bbb;'>Not read yet &mdash; use the Read DTC button below to scan.</p>";
     } else if (dtc.dtc_read_failed) {
-      content += "<p style='color:#ff8a80;'>&#9888; Last DTC read failed or timed out.</p>";
+      content += "<p style='color:var(--k19);'>&#9888; Last DTC read failed or timed out.</p>";
     } else if (dtc.dtc_count == 0) {
       content += "<p style='color:#69f0ae;'>&#10003; No DTCs present.</p>";
     } else {
@@ -57,7 +57,7 @@ class BatteryHtmlRenderer {
           "<table style='margin:0 auto;text-align:left;border-collapse:separate;border-spacing:0;"
           "border:1px solid #4a5a64;border-radius:8px;overflow:hidden;'>";
       content +=
-          "<thead><tr style='background:#1D5B94;color:#fff;'>"
+          "<thead><tr style='background:var(--k4);color:#fff;'>"
           "<th style='padding:10px 18px;text-align:left;'>DTC</th>"
           "<th style='padding:10px 18px;text-align:left;'>Status</th>"
           "<th style='padding:10px 18px;text-align:left;'>Description</th></tr></thead><tbody>";
@@ -144,7 +144,7 @@ class BatteryHtmlRenderer {
   static String get_dtc_json_loader_html(const char* base_url = "", const char* filename = "") {
     CheckedHtml s;
     s.reserve(4096);  // avoid repeated 16-byte realloc steps while building the loader
-    s += "<div style='margin-top:15px;padding:12px;background:#0A1C31;border:1px solid #2F6391;border-radius:8px;'>";
+    s += "<div style='margin-top:15px;padding:12px;background:var(--k8);border:1px solid var(--k6);border-radius:8px;'>";
     s += "<p id='dtcJsonStatus' style='margin:0 0 8px 0;color:#aaa;font-size:.95em;'></p>";
     s += "<div id='dtcJsonFileContainer' style='display:none;'>";
     s += "<p style='margin:4px 0;color:#ccc;font-size:.9em;'><strong>Load DTC descriptions from a local JSON "
@@ -153,7 +153,7 @@ class BatteryHtmlRenderer {
     s += filename;
     s += "</em>):</p>";
     s += "<input type='file' id='dtcJsonFile' accept='.json' "
-         "style='color:#ccc;background:#0A1C31;border:1px solid #2F6391;border-radius:4px;padding:4px "
+         "style='color:#ccc;background:var(--k8);border:1px solid var(--k6);border-radius:4px;padding:4px "
          "8px;cursor:pointer;'>";
     s += "</div>";
     s += "</div>";

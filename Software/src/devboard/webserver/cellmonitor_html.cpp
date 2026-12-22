@@ -76,8 +76,8 @@ void append_cell_json(String& out, const DATALAYER_BATTERY_TYPE& pack) {
 // stays selected there; the browser assembles it, nothing is built on the ESP.
 const char page_head[] = INDEX_HTML_SUBPAGE_STYLE
     R"html(.container{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px}
-.cell{padding:5px 0;border:1px solid #2F6391;border-radius:6px;font-size:13px;line-height:17px;cursor:pointer}
-.lv{color:#FF8A80}
+.cell{padding:5px 0;border:1px solid var(--k6);border-radius:6px;font-size:13px;line-height:17px;cursor:pointer}
+.lv{color:var(--k19)}
 #volt{font-weight:700;line-height:24px}
 #graph{display:flex;align-items:flex-end;height:200px;margin-top:8px;cursor:pointer;touch-action:pan-y}
 .bar{flex:1;background-clip:content-box!important;padding-right:1px}
@@ -98,9 +98,9 @@ const char page_head[] = INDEX_HTML_SUBPAGE_STYLE
 // balancing without per cell flags.
 const char panel[] =
     "<div class='battery-panel'><div id='volt'></div><div id='val'>Value: ...</div><div id='graph'></div>"
-    "<div class='row'><span class='lgd' style='background:#4DA3F0;color:#071425'>Idle</span>"
-    "<span id='lgd' class='lgd' style='color:#071425' hidden></span>"
-    "<span class='lgd' style='background:#fff;color:#071425'>Min/Max</span></div>"
+    "<div class='row'><span class='lgd' style='background:var(--k9);color:var(--k0)'>Idle</span>"
+    "<span id='lgd' class='lgd' style='color:var(--k0)' hidden></span>"
+    "<span class='lgd' style='background:#fff;color:var(--k0)'>Min/Max</span></div>"
     "<div id='cells' class='container'></div></div>";
 
 // U = where to poll, J = the data at the time the page was sent (see append_cell_json).
@@ -126,13 +126,13 @@ const char panel[] =
 const char page_script[] = R"html(<script>
 const g=i=>document.getElementById(i),G=g('graph'),V=g('val'),C=g('cells'),T=g('volt'),Y=g('lgd'),P=G.parentNode;
 let d=[],b=[],p=-1,t,mn,mx;
-const H=(j,o,z=b[j])=>{G.children[j].style.background=o?'#F2B84B':z?'#8FE3E0':d[j]==mn||d[j]==mx?'#fff':'#4DA3F0';C.children[j].style.background=o?'#1D5B94':z?'#0F5A5E':''},
+const H=(j,o,z=b[j])=>{G.children[j].style.background=o?'var(--k20)':z?'var(--k10)':d[j]==mn||d[j]==mx?'#fff':'var(--k9)';C.children[j].style.background=o?'var(--k4)':z?'#0F5A5E':''},
 S=i=>{if(p in d)H(p,0);H(p=i,1);V.textContent='Cell '+(i+1)+': '+d[i]+' mV'+(b[i]?' (balancing)':'')},
 draw=j=>{
 d=j.d;b=j.b;G.textContent=C.textContent='';
 const k=b.some(x=>x);
 Y.textContent=k?(j.p?'Pending':'Balancing'):j.a?'Balancing is active now!':'';
-Y.style.background=k?'#8FE3E0':'#F2B84B';Y.hidden=!Y.textContent;
+Y.style.background=k?'var(--k10)':'var(--k20)';Y.hidden=!Y.textContent;
 if(!d.length){p=-1;V.textContent='Value: ...';T.textContent=j.n?j.n+' cells configured, but cellvoltages not yet read':'Amount of cells unknown. Cellvoltages not yet read';return}
 mn=Math.min(...d);mx=Math.max(...d);const lo=mn-20,sc=180/(mx-mn+40);
 T.innerHTML='Min/Max: '+mn+'/'+mx+' mV<br>Delta: '+(mx-mn)+' mV'+(j.a?' (balancing now!)':'');

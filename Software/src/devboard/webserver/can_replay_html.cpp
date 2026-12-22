@@ -122,7 +122,7 @@ String can_replay_processor(void) {
   content += "<button onclick='startDump()'>Start dump</button>";
 #ifdef SDCARD
   if (datalayer.system.info.CAN_SD_logging_active) {
-    content += "<hr style='border: 0; border-top: 1px solid #2F6391; margin: 14px 0 4px'>";
+    content += "<hr style='border: 0; border-top: 1px solid var(--k6); margin: 14px 0 4px'>";
     content += "<button onclick='exportCANLog()'>Export SD card CAN log</button> ";
     content += "<button onclick='deleteCANLog()'>Delete SD card CAN log</button>";
   }
@@ -225,7 +225,7 @@ String can_replay_processor(void) {
   content += "    .then(data => {";
   content += "      console.log(data);";
   content += "      document.getElementById('statusIndicator').innerText = 'Running...';";
-  content += "      document.getElementById('statusIndicator').style.color = '#8FE3E0';";
+  content += "      document.getElementById('statusIndicator').style.color = 'var(--k10)';";
   content += "      if (loop === 0) {";  // If loop is not checked
   content += "        setTimeout(() => {";
   content += "          document.getElementById('statusIndicator').innerText = 'Completed';";
@@ -241,7 +241,7 @@ String can_replay_processor(void) {
   content += "    .then(data => {";
   content += "      console.log(data);";
   content += "      document.getElementById('statusIndicator').innerText = 'Stopped';";
-  content += "      document.getElementById('statusIndicator').style.color = '#FF8A80';";
+  content += "      document.getElementById('statusIndicator').style.color = 'var(--k19)';";
   content += "    })";
   content += "    .catch(error => console.error('Error:', error));";
   content += "}";

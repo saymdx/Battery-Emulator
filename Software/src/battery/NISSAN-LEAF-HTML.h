@@ -313,7 +313,7 @@ class NissanLeafHtmlRenderer : public BatteryHtmlRenderer {
       return content;
     }
     if (dtc.dtc_read_failed) {
-      content += "<p style='color:#ff8a80;'>&#9888; Last DTC read failed or timed out.</p>";
+      content += "<p style='color:var(--k19);'>&#9888; Last DTC read failed or timed out.</p>";
       return content;
     }
     if (dtc.dtc_count == 0) {

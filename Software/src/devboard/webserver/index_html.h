@@ -1,6 +1,8 @@
 #ifndef INDEX_HTML_H
 #define INDEX_HTML_H
 
+#include "theme.h"
+
 // The icon itself is served from /favicon.svg (webserver.cpp) with a long
 // cache lifetime, so every page carries only this link tag. Small-flash
 // devices omit the icon entirely.
@@ -17,13 +19,14 @@
 // uk.js shows the pages in Ukrainian. It is loaded ahead of the body, so the English is replaced
 // before it is painted. Raise UI_VERSION when uk.js or the styles in /nav.css change: browsers keep
 // both for a while, and a new address makes them fetch the new ones right after an update.
-#define UI_VERSION "2"
+#define UI_VERSION "3"
 
-#define INDEX_HTML_HEADER                                                                                             \
-  R"rawliteral(<!doctype html><html lang=uk><head><meta charset="utf-8"><title>Battery Emulator</title>)rawliteral"   \
-  INDEX_HTML_FAVICON_LINK "<meta content='width=device-width,initial-scale=1' name=viewport>"                         \
-  "<style>html{font-family:Arial,Helvetica,sans-serif;text-align:center;background:#071425;color:#fff;"               \
-  "}body{max-width:800px;margin:0 auto}h2{font-size:18px}</style>"                       \
+#define INDEX_HTML_HEADER                                                                                                                   \
+  R"rawliteral(<!doctype html><html lang=uk><head><meta charset="utf-8"><title>Battery Emulator</title>)rawliteral" INDEX_HTML_FAVICON_LINK \
+  "<meta content='width=device-width,initial-scale=1' name=viewport>"                                                                       \
+  "<style>html{font-family:Arial,Helvetica,sans-serif;text-align:center;background:var(--k0,#071425);color:#fff;"                           \
+  "}body{max-width:800px;margin:0 auto}h2{font-size:18px}</style>"                                                                          \
+  "<link rel=stylesheet href='/theme.css'>"                                                                                                 \
   "<script src='/uk.js?v=" UI_VERSION "'></script>" INDEX_HTML_LIGHTNING_CSS "</head><body>"
 #define INDEX_HTML_FOOTER R"rawliteral(</body></html>)rawliteral";
 
@@ -39,21 +42,22 @@
 // cached by the browser, so no page carries its own copy: a page puts INDEX_HTML_NAV_LINK ahead of
 // its own style block and starts its body with INDEX_HTML_NAV_START, then the page's own buttons
 // (the first is always Back to main page) and INDEX_HTML_NAV_END.
-#define INDEX_HTML_NAV_CSS                                                                                       \
-  "body{background:#071425;color:#fff}a{color:#fff}h1{font-size:22px;line-height:28px;margin:12px 0}"            \
-  "button,.battery-tab{box-sizing:border-box;min-height:44px;padding:8px 14px;margin:0;background:#1D5B94;"      \
-  "color:#fff;border:0;border-radius:10px;font:15px/1.2 Arial,Helvetica,sans-serif;cursor:pointer}"              \
-  "button:hover,.battery-tab:hover{background:#2A6DAB}button:disabled{opacity:.5}"                               \
-  "button.red{background:#B3261E}button.red:hover{background:#C93A31}"                                           \
-  "button.go{background:#1E7F4F}button.go:hover{background:#259460}"                                             \
-  "button.dk{background:#0E2540;box-shadow:inset 0 0 0 1px #2F6391}button.dk:hover{background:#163458}"          \
-  "button.wide{display:block;width:100%;font-weight:700;margin-top:10px}[hidden]{display:none!important}"        \
-  "select,input:not([type=checkbox]):not([type=radio]):not([type=file]){box-sizing:border-box;width:100%;"       \
-  "min-width:0;min-height:44px;padding:0 10px;background:#0A1C31;color:#fff;border:1px solid #2F6391;"           \
-  "border-radius:8px;font:16px Arial,Helvetica,sans-serif}::placeholder{color:#7F9BB5}"                          \
-  "input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#4DA3F0}"                                   \
-  ".settings-card,.battery-panel{background:#12304F;border-radius:28px;padding:16px 18px;margin:0 0 10px}"       \
-  ".settings-card h3,.battery-panel h3{margin:0 0 12px;font-size:18px;line-height:24px}"                         \
+#define INDEX_HTML_NAV_CSS                                                                                     \
+  ":root{" THEME_DEFAULT_COLORS                                                                                \
+  "}body{background:var(--k0);color:#fff}a{color:#fff}h1{font-size:22px;line-height:28px;margin:12px 0}"       \
+  "button,.battery-tab{box-sizing:border-box;min-height:44px;padding:8px 14px;margin:0;background:var(--k4);"  \
+  "color:#fff;border:0;border-radius:10px;font:15px/1.2 Arial,Helvetica,sans-serif;cursor:pointer}"            \
+  "button:hover,.battery-tab:hover{background:var(--k5)}button:disabled{opacity:.5}"                           \
+  "button.red{background:var(--k16)}button.red:hover{background:var(--k17)}"                                   \
+  "button.go{background:#1E7F4F}button.go:hover{background:#259460}"                                           \
+  "button.dk{background:var(--k3);box-shadow:inset 0 0 0 1px var(--k6)}button.dk:hover{background:var(--k13)}" \
+  "button.wide{display:block;width:100%;font-weight:700;margin-top:10px}[hidden]{display:none!important}"      \
+  "select,input:not([type=checkbox]):not([type=radio]):not([type=file]){box-sizing:border-box;width:100%;"     \
+  "min-width:0;min-height:44px;padding:0 10px;background:var(--k8);color:#fff;border:1px solid var(--k6);"     \
+  "border-radius:8px;font:16px Arial,Helvetica,sans-serif}::placeholder{color:var(--k12)}"                     \
+  "input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--k9)}"                               \
+  ".settings-card,.battery-panel{background:var(--k1);border-radius:28px;padding:16px 18px;margin:0 0 10px}"   \
+  ".settings-card h3,.battery-panel h3{margin:0 0 12px;font-size:18px;line-height:24px}"                       \
   ".subnav{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:10px 0}.subnav button{flex:1 1 auto}"
 #define INDEX_HTML_NAV_LINK "<link rel=stylesheet href='/nav.css?v=" UI_VERSION "'>"
 #define INDEX_HTML_NAV_START "<div class=subnav><button onclick=\"location.href='/'\">Back to main page</button>"
@@ -65,7 +69,7 @@
 #define INDEX_HTML_SUBPAGE_STYLE \
   INDEX_HTML_NAV_LINK R"rawliteral(<style>body{padding:0 12px 16px}
 .battery-tab{display:inline-flex;align-items:center;margin:0 4px 10px;text-decoration:none}
-.battery-tab[aria-current=page]{background:#11406B;outline:2px solid #4DA3F0}
+.battery-tab[aria-current=page]{background:var(--k2);outline:2px solid var(--k9)}
 )rawliteral"
 
 #define COMMON_JAVASCRIPT \

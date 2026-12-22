@@ -6,7 +6,7 @@
 #include <WString.h>
 #include <string>
 
-// The server from the settings. Empty: the one DHCP hands out, and none at all if it hands out none
+// The server from the settings. Empty: the one DHCP hands out, or pool.ntp.org if it hands out none
 extern std::string ntp_server;
 
 // Before the station connects, as DHCP hands its server over when the lease arrives

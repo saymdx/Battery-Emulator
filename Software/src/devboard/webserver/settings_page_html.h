@@ -129,11 +129,11 @@
     h4 b { white-space: nowrap; }
     h4 > button:not(.hi) { min-width: 96px; order: 1; }
     h4 .hi { order: 0; }
-    .settings-card p { color: #B4CDE4; font-size: 14px; line-height: 19px; margin: 12px 0 0; text-align: left; }
+    .settings-card p { color: var(--k7); font-size: 14px; line-height: 19px; margin: 12px 0 0; text-align: left; }
     /* One settings row: the label and its control. minmax(0) keeps long lists inside a phone screen */
     .sg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px 12px; align-items: center; text-align: left; font-size: 15px; line-height: 19px; }
     .sg > .hidden { display: none; }
-    .sep { margin-top: 14px; padding-top: 14px; border-top: 1px solid #2F6391; }
+    .sep { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--k6); }
     .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
     .hidden {
       display: none;
@@ -143,7 +143,7 @@
       color: white;
     }
     .inactive {
-      color: #7F9BB5;
+      color: var(--k12);
     }
 
     /* Values shown in the settings grid that are not editable. Boxed like a form control so the
@@ -156,7 +156,7 @@
     }
 
     .inactiveSoc {
-      color: #FF8A80;
+      color: var(--k19);
     }
 
     .mqtt-settings, .mqtt-topics {

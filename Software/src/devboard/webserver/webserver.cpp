@@ -8,6 +8,7 @@
 #include "../../battery/BATTERIES.h"
 #include "../../battery/BYD-ATTO-3-BALANCE-HTML.h"
 #include "../../battery/Battery.h"
+#include "theme.h"
 #ifndef SMALL_FLASH_DEVICE  // Chargers are left out of the small flash devices
 #include "../../charger/CHARGERS.h"
 #endif  // SMALL_FLASH_DEVICE
@@ -366,6 +367,7 @@ void def_route_with_auth(const char* uri, AsyncWebServer& serv, WebRequestMethod
 
 void init_webserver() {
   load_support_phone();
+  load_theme();
 
   const bool lan_only = !webserver_auth_is_ready();
   if (lan_only) {
@@ -421,6 +423,16 @@ void init_webserver() {
 
   // The changing part of the main page on its own. The page polls this instead of reloading itself.
   def_route_with_auth("/live", server, HTTP_GET, [](AsyncWebServerRequest* request) { send_main_page(request, true); });
+
+  // Where the needles of the gauges point right now, asked for in between two of those
+  def_route_with_auth("/now", server, HTTP_GET, [](AsyncWebServerRequest* request) { send_gauges_now(request); });
+
+  // The colors of the pages. Never cached, so that a change shows on the next page opened
+  def_route_with_auth("/theme.css", server, HTTP_GET, [](AsyncWebServerRequest* request) {
+    AsyncWebServerResponse* response = request->beginResponse(200, "text/css", theme_css());
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
 
   // Route for going to settings web page
   def_route_with_auth("/settings", server, HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -754,6 +766,11 @@ void init_webserver() {
       setBatteryPause(false, false, EquipmentStop::RESUME);
     }
   });
+
+  // The circles on the main page
+  update_string(
+      "/theme", [](String value) { save_theme(value); },
+      [](String value) { return value.length() == 1 && value[0] >= '0' && value[0] < '0' + THEME_COUNT; });
 
   // Route for editing SOC Calibration BYD
   update_string_setting("/editCalTargetSOC", [](String value) {

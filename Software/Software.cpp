@@ -28,6 +28,7 @@
 #include "src/devboard/safety/restart_core_reset.h"
 #include "src/devboard/safety/safety.h"
 #include "src/devboard/sdcard/sdcard.h"
+#include "src/devboard/utils/energy_forecast.h"
 #include "src/devboard/utils/events.h"
 #include "src/devboard/utils/led_handler.h"
 #include "src/devboard/utils/logging.h"
@@ -111,6 +112,7 @@ void connectivity_loop(void*) {
   // Init wifi
   init_WiFi();
 
+  energy_forecast_init();
   init_webserver();
 
 #ifndef SMALL_FLASH_DEVICE
@@ -135,6 +137,8 @@ void connectivity_loop(void*) {
     update_espnow();
 
     webserver_tick();
+
+    energy_forecast_tick();
 
     END_TIME_MEASUREMENT_MAX(wifi, datalayer.system.status.wifi_task_10s_max_us);
 

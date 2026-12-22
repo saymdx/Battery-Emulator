@@ -20,4 +20,7 @@ bool support_phone_valid(const String& phone);
 // The main page, or only the part of it that changes, which the page polls as /live
 void send_main_page(AsyncWebServerRequest* request, bool live_only);
 
+// Only the needles and values of the gauges, a line each: id|angle|value. Asked for every second or two
+void send_gauges_now(AsyncWebServerRequest* request);
+
 #endif
