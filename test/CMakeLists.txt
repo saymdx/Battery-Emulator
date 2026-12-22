@@ -136,6 +136,7 @@ add_executable(tests
     ../Software/src/battery/ENNOID-BMS.cpp
     ../Software/src/battery/FIAT-500E-BATTERY.cpp
     ../Software/src/battery/FISKER-OCEAN-BATTERY.cpp
+    ../Software/src/battery/FORD-F150-LIGHTNING-BATTERY.cpp
     ../Software/src/battery/FORD-MACH-E-BATTERY.cpp
     ../Software/src/battery/FOXESS-BATTERY.cpp
     ../Software/src/battery/GEELY-GEOMETRY-C-BATTERY.cpp

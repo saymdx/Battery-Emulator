@@ -27,6 +27,7 @@
 #include "ENNOID-BMS.h"
 #include "FIAT-500E-BATTERY.h"
 #include "FISKER-OCEAN-BATTERY.h"
+#include "FORD-F150-LIGHTNING-BATTERY.h"
 #include "FORD-MACH-E-BATTERY.h"
 #include "FOXESS-BATTERY.h"
 #include "GEELY-GEOMETRY-C-BATTERY.h"
@@ -73,7 +74,10 @@ Battery* battery2 = nullptr;
 Battery* battery3 = nullptr;
 
 std::vector<BatteryType> supported_battery_types() {
-#ifdef FELICITY_LITE
+#if defined(FORD_LITE)
+  // Ford only in the Ford T-CAN485 build
+  return {BatteryType::None, BatteryType::FordF150Lightning, BatteryType::FordMachE};
+#elif defined(FELICITY_LITE)
   // Tesla only in the Felicity T-CAN485 build
   return {BatteryType::None, BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX, BatteryType::TeslaLegacy};
 #else
@@ -153,6 +157,8 @@ const char* name_for_battery_type(BatteryType type) {
       return EnnoidBms::Name;
     case BatteryType::FiskerOcean:
       return FiskerOceanBattery::Name;
+    case BatteryType::FordF150Lightning:
+      return FordF150LightningBattery::Name;
     case BatteryType::FordMachE:
       return FordMachEBattery::Name;
     case BatteryType::Foxess:
@@ -297,7 +303,16 @@ String byd_cell_balance_times_json(uint8_t index) {
 }
 
 Battery* create_battery(BatteryType type) {
-#ifdef FELICITY_LITE
+#if defined(FORD_LITE)
+  switch (type) {
+    case BatteryType::FordF150Lightning:
+      return new FordF150LightningBattery();
+    case BatteryType::FordMachE:
+      return new FordMachEBattery();
+    default:
+      return nullptr;
+  }
+#elif defined(FELICITY_LITE)
   switch (type) {
     case BatteryType::TeslaModel3Y:
     case BatteryType::TeslaModelSX:
@@ -339,6 +354,8 @@ Battery* create_battery(BatteryType type) {
       return new EnnoidBms();
     case BatteryType::FiskerOcean:
       return new FiskerOceanBattery();
+    case BatteryType::FordF150Lightning:
+      return new FordF150LightningBattery();
     case BatteryType::FordMachE:
       return new FordMachEBattery();
     case BatteryType::Foxess:
@@ -513,6 +530,7 @@ bool battery_detects_capacity(BatteryType type) {
     case BatteryType::StellantisEcmpV2:
     case BatteryType::Fiat500e:
 #endif
+    case BatteryType::FordF150Lightning:
     case BatteryType::FordMachE:
     case BatteryType::GeelyGeometryC:
     case BatteryType::GeelySea:
@@ -601,7 +619,9 @@ void setup_battery() {
     if (!battery_supports_double(user_selected_battery_type)) {
       DEBUG_PRINTF("User tried enabling double battery on non-supported integration!\n");
     } else {
-#ifdef FELICITY_LITE
+#if defined(FORD_LITE)
+      // The Ford integrations do not support a second pack
+#elif defined(FELICITY_LITE)
       switch (user_selected_battery_type) {
         case BatteryType::TeslaModel3Y:
         case BatteryType::TeslaModelSX:
