@@ -540,14 +540,131 @@ BMS reset event completed.|BMS перезапущено.
 BMS reset aborted - contactors were still under load.|Перезапуск BMS скасовано: контактори були під навантаженням.
 BMS reset request completed successfully.|Запит на перезапуск BMS виконано.
 BMS reset request failed - check contactors are open.|Перезапуск BMS не вдався. Перевірте, чи контактори розімкнені.
+
+BE contactor state|Стан контакторів (плата)
+Closing|Замикаються
+Closed (live)|Замкнено, під напругою
+Preparing to open|Готуються розімкнутися
+Opening|Розмикаються
+Standby / idle|Очікування
+Open requested|Подано команду розімкнути
+Open (settling)|Розімкнено, стабілізація
+Held open (fault / e-stop / startup)|Утримуються розімкненими (помилка, аварійна зупинка або запуск)
+Main contactors|Головні контактори
+Closed — battery connected|Замкнено, батарею підключено
+Open — battery disconnected|Розімкнено, батарею від’єднано
+BMS pack mode|Режим батареї (BMS)
+Disconnected|Від’єднано
+Open standby|Розімкнено, очікування
+Precharging|Передзаряд
+Closed, HV inactive|Замкнено, високої напруги немає
+Closed idle, HV active|Замкнено, без навантаження
+Closed idle|Замкнено, без навантаження
+Charging, car off|Заряджання, авто вимкнено
+Charging, HV active|Заряджання
+Charging|Заряджання
+Drive-ready pending|Готується до руху
+Drive ready|Готова до руху
+Drive|Рух
+BMS charge state|Стан заряджання (BMS)
+Ready|Готово
+Finished|Завершено
+Aborted|Перервано
+Paused|Пауза
+Charge gun (BMS)|Зарядний пістолет (BMS)
+Charge time remaining|Залишилось заряджати
+Not available|Немає даних
+Not received|Не отримано
+Detected cells|Знайдено елементів
+Pack voltage|Напруга батареї
+HV bus voltage|Напруга на шині
+Capacity original|Ємність початкова
+Capacity current|Ємність поточна
+SOC original|SOC початковий
+SOC current|SOC поточний
+Max discharge power|Макс. потужність розряду
+Max charge (regen) power|Макс. потужність заряду
+Min / max temp module number|Номер датчика мін / макс температури
+Min / max cell voltage number|Номер елемента з мін / макс напругою
+Total charged|Усього заряджено
+Total discharged|Усього розряджено
+Charge sessions|Заряджань
+ServiceMode: APPROVED!|Сервісний режим: дозволено
+ServiceMode: REJECTED|Сервісний режим: відмовлено
+Native SOC calibration, charge termination & balancing|Калібрування SOC, завершення заряду й балансування самою батареєю
+Not available on the second battery.|Для другої батареї недоступно.
+Enabled|Увімкнено
+Balancing enabled|Балансування
+Hold for|Тримати розімкненою
+Full charge every|Повний заряд кожні
+Full charge|Повний заряд
+min|хв
+days|днів
+Needs SOC scaling and native termination|Потрібні обмеження SOC і завершення заряду батареєю
+Window lifted to 100%, waiting for termination|Ліміт піднято до 100%, чекаємо завершення заряду
+Hold state|Стан утримання
+Armed|Готове
+Holding open|Утримується розімкненою
+Close failed - pack left open|Не замкнулося, батарея лишилась розімкненою
+Charge session|Сеанс заряду
+Requesting charge|Запит на заряд
+Ready, waiting for battery|Готово, чекаємо батарею
+Finishing|Завершується
+Resting|Відпочинок
+Grant from battery|Дозвіл батареї
+Granted|Є
+Not granted|Немає
+Last termination|Останнє завершення
+None yet|Ще не було
+Artificial SOC auto-calibration|Автокалібрування SOC платою
+Trigger drift|Спрацьовує при розбіжності
+Contactors|Контактори
+Full / In taper?|Повна / спад струму?
+Battery current|Струм батареї
+Current in range|Струм у межах
+Waiting for taper|Чекаємо спаду струму
+(chg ≤3A, disch ≤0.5A)|(заряд ≤3 А, розряд ≤0,5 А)
+Dwell time|Час витримки
+SOC drift|Розбіжність SOC
+Cooldown|Пауза між калібруваннями
+Waiting|Очікування
+Overridden while native SOC calibration is enabled — the battery does it itself.|Не працює, поки SOC калібрує сама батарея.
+Manual SOC & capacity calibration|Ручне калібрування SOC і ємності
+Target SOC|Потрібний SOC
+Target capacity|Потрібна ємність
+Isolation resistance monitor|Контроль опору ізоляції
+Monitoring|Контроль
+Inactive (pack open)|Не працює (батарея розімкнена)
+On|Увімкнено
+Insulation resistance|Опір ізоляції
+Last command|Остання команда
+Sending…|Надсилається…
+Rejected|Відхилено
+No response|Немає відповіді
+Keep disabled at boot|Вимикати під час запуску
+Enable monitoring|Увімкнути контроль
+Disable monitoring|Вимкнути контроль
+⚡ Cell Balance Timers|⚡ Таймери балансування
+Update successful!|Збережено!
+Update failed. Please try again.|Не вдалося зберегти. Спробуйте ще раз.
+Enter calibration target SOC (0 to 100):|Введіть потрібний SOC (0-100):
+Enter calibration target AH:|Введіть потрібну ємність, А·год:
+Invalid value. Please enter a positive number.|Неправильне значення. Введіть число більше 0.
+Auto SOC recalibration to 100% triggered. Data column shows drift% below 100%.|SOC автоматично відкалібровано до 100%. Дані: на скільки % SOC був нижчим за 100%.
+Battery ended the charge itself and recalibrated SOC. Data column shows cell spread in tens of mV.|Батарея сама завершила заряд і відкалібрувала SOC. Дані: різниця елементів у десятках мВ.
+Battery did not confirm the contactor command in time. Data: 2 = open not confirmed, 3 = close not confirmed, 4 = close retries exhausted, pack left open.|Батарея вчасно не підтвердила команду контакторам. Дані: 2 = не підтвердила розмикання, 3 = не підтвердила замикання, 4 = спроби замкнути вичерпано, батарея лишилась розімкненою.
+Contactors force-opened: pack current was not confirmed safe before the timeout. Data: 0 = current stayed high, 1 = no fresh current reading. Check the inverter ramped down.|Контактори розімкнено примусово: струм вчасно не впав до безпечного. Дані: 0 = струм лишався великим, 1 = немає свіжих даних про струм. Перевірте, чи інвертор зменшив потужність.
+Contactor open commanded. Power is set to zero and the contactors open once current stops. Data: 1 = from an emergency stop saved across reboot.|Подано команду розімкнути контактори. Потужність знижено до нуля, контактори розімкнуться, коли зникне струм. Дані: 1 = аварійна зупинка, збережена після перезавантаження.
+Contactor close commanded. The battery precharges and closes its contactors. Data: 1 = cancelled a pending open.|Подано команду замкнути контактори. Батарея робить передзаряд і замикає їх. Дані: 1 = скасовано попереднє розмикання.
+Contactor close blocked. Data bits: 1 = equipment stop, 2 = inverter denied, 4 = system fault.|Замикання контакторів заблоковано. Дані: 1 = аварійна зупинка, 2 = не дозволив інвертор, 4 = помилка системи.
   `.split('\n').forEach(function (line) {
     var i = line.indexOf('|');
     if (i > 0) D[line.slice(0, i).trim()] = line.slice(i + 1).trim().replace(/\\n/g, '\n');
   });
 
-  var UNIT = { mV: 'мВ', V: 'В', A: 'А', W: 'Вт', kW: 'кВт', Wh: 'Вт·год', kWh: 'кВт·год', Ah: 'А·год', kOhm: 'кОм', kOhms: 'кОм', s: 'с', h: 'год', kg: 'кг', KG: 'кг', Months: 'міс.', Hours: 'год', hours: 'год' };
+  var UNIT = { mV: 'мВ', V: 'В', A: 'А', W: 'Вт', kW: 'кВт', Wh: 'Вт·год', kWh: 'кВт·год', Ah: 'А·год', kOhm: 'кОм', kOhms: 'кОм', s: 'с', min: 'хв', h: 'год', kg: 'кг', KG: 'кг', Months: 'міс.', Hours: 'год', hours: 'год' };
   function units(s) {
-    return s.replace(/(\d ?)(mV|V|A|kWh|Wh|kW|W|Ah|kOhms?|s|h|kg|KG|Months|[Hh]ours)(?![A-Za-z0-9])/g, function (m, n, u) { return n + UNIT[u]; });
+    return s.replace(/(\d ?)(mV|V|A|kWh|Wh|kW|W|Ah|kOhms?|s|min|h|kg|KG|Months|[Hh]ours)(?![A-Za-z0-9])/g, function (m, n, u) { return n + UNIT[u]; });
   }
 
   // Wording for a text already trimmed, or undefined when there is none
@@ -568,6 +685,22 @@ BMS reset request failed - check contactors are open.|Перезапуск BMS �
     if ((m = /^(\d+) codes — read (\d+)s ago$/.exec(s))) return 'Кодів: ' + m[1] + ', прочитано ' + m[2] + ' с тому';
     if ((m = /^Loaded (\d+) entries, (\S+) DTCs matched( \(.+\))?\.$/.exec(s))) return 'Описів: ' + m[1] + ', знайдено: ' + m[2] + '.';
     if ((m = /^Multiple batteries are assigned to the same CAN interface(: (.+?)\.)?/.exec(s))) return 'Кілька батарей на одному інтерфейсі CAN' + (m[2] ? ': ' + m[2] : '') + '. Кожній потрібен свій.';
+    // BYD, More Battery Info
+    if ((m = /^(.+) \((?:(0x\w+)|state (\w+))\)$/.exec(s)) && D[m[1]]) return D[m[1]] + ' (' + (m[2] || 'стан ' + m[3]) + ')';
+    if ((m = /^(SOC: \S+%) \(car dashboard (\S+)\)$/.exec(s))) return m[1] + ' (на панелі авто ' + m[2] + ')';
+    if ((m = /^Temperatures (\S+): (.+)$/.exec(s))) return 'Температури ' + m[1] + ': ' + m[2];
+    if ((m = /^(\d+) started \/ (\d+) to full$/.exec(s))) return m[1] + ', з них повних ' + m[2];
+    if ((m = /^(\S+) A \((idle|charge|discharge)\)$/.exec(s))) return m[1] + ' А (' + { idle: 'спокій', charge: 'заряд', discharge: 'розряд' }[m[2]] + ')';
+    if ((m = /^(\S+) \/ threshold (\S+)$/.exec(s))) return m[1] + ' / поріг ' + m[2];
+    if ((m = /^(\d+) mV top cell, (\d+) mV spread$/.exec(s))) return 'найвищий ' + m[1] + ' мВ, різниця ' + m[2] + ' мВ';
+    if ((m = /^Due in (\d+)d (\d+)h$/.exec(s))) return 'Через ' + m[1] + ' д ' + m[2] + ' год';
+    if ((m = /^Holding open \((\d+) min left\)$/.exec(s))) return D['Holding open'] + ' (ще ' + m[1] + ' хв)';
+    if ((m = /^No — (\d+)s \/ 60s$/.exec(s))) return 'Ні, ' + m[1] + ' с / 60 с';
+    if ((m = /^(\d+)m (\d+)s \/ 10m$/.exec(s))) return m[1] + ' хв ' + m[2] + ' с / 10 хв';
+    if ((m = /^\((\d+)h (\d+)m\)$/.exec(s))) return '(' + m[1] + ' год ' + m[2] + ' хв)';
+    if ((m = /^\((\d+)m\)$/.exec(s))) return '(' + m[1] + ' хв)';
+    if ((m = /^(\d+) AH$/.exec(s))) return m[1] + ' А·год';
+    if ((m = /^(\S+) kΩ \((\d+) Ω\/V\)$/.exec(s))) return m[1] + ' кОм (' + m[2] + ' Ом/В)';
     if (/^[-\d]/.test(s) && (m = units(s)) != s) return m;
   }
   function say(s) {

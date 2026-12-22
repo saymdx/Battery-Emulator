@@ -75,9 +75,15 @@ Battery* battery3 = nullptr;
 
 std::vector<BatteryType> supported_battery_types() {
 #ifdef SELECTED_ONLY
-  // The batteries kept in the T-CAN485 and T-2CAN images
-  return {BatteryType::None,     BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX,
-          BatteryType::VolvoSpa, BatteryType::FordMachE,    BatteryType::FordF150Lightning};
+  // The batteries kept in the T-CAN485 and T-2CAN images. The BYD needs a CAN channel of its own, apart
+  // from the inverter's, so only the T-2CAN with its two channels has it.
+  return {
+      BatteryType::None,     BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX,
+      BatteryType::VolvoSpa, BatteryType::FordMachE,    BatteryType::FordF150Lightning,
+#ifdef HW_LILYGO2CAN
+      BatteryType::BydAtto3,
+#endif  // HW_LILYGO2CAN
+  };
 #else
   std::vector<BatteryType> types;
 
@@ -313,6 +319,10 @@ Battery* create_battery(BatteryType type) {
       return new FordMachEBattery();
     case BatteryType::FordF150Lightning:
       return new FordF150LightningBattery();
+#ifdef HW_LILYGO2CAN
+    case BatteryType::BydAtto3:
+      return new BydAttoBattery();
+#endif  // HW_LILYGO2CAN
     default:
       return nullptr;
   }
@@ -619,6 +629,11 @@ void setup_battery() {
         case BatteryType::TeslaModelSX:
           battery2 = new TeslaBattery(&datalayer.battery2, &datalayer_extended.tesla_2, can_config.battery_double);
           break;
+#ifdef HW_LILYGO2CAN
+        case BatteryType::BydAtto3:
+          battery2 = new BydAttoBattery(&datalayer.battery2, &datalayer_extended.bydAtto3_2, can_config.battery_double);
+          break;
+#endif  // HW_LILYGO2CAN
         default:
           break;
       }

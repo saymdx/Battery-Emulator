@@ -314,7 +314,7 @@ class BydAtto3HtmlRenderer : public BatteryHtmlRenderer {
           "id='balancingMinutes' value='";
       content += String(byd_datalayer->balancing_hold_minutes);
       content +=
-          "' min='1' max='1440'> min <button style='margin:0 0 0 8px;padding:2px 12px;vertical-align:middle' "
+          "' min='1' max='1440'> min <button style='margin:4px 0 0;padding:2px 12px;vertical-align:middle' "
           "onclick='setBalancingMinutes()'>Save</button>";
       content += "</td></tr>";
 
@@ -327,7 +327,7 @@ class BydAtto3HtmlRenderer : public BatteryHtmlRenderer {
           "id='fullChargeDays' value='";
       content += String(byd_datalayer->full_charge_every_days);
       content +=
-          "' min='0' max='30'> days <button style='margin:0 0 0 8px;padding:2px 12px;vertical-align:middle' "
+          "' min='0' max='30'> days <button style='margin:4px 0 0;padding:2px 12px;vertical-align:middle' "
           "onclick='setFullChargeDays()'>Save</button>";
       content += "</td></tr>";
 
@@ -478,7 +478,7 @@ class BydAtto3HtmlRenderer : public BatteryHtmlRenderer {
           s + "' value='";
       content += String(byd_datalayer->auto_calibrate_soc_drift_percent);
       content +=
-          "' min='1' max='20'> &percnt; <button style='margin:0 0 0 8px;padding:2px 12px;vertical-align:middle' "
+          "' min='1' max='20'> &percnt; <button style='margin:4px 0 0;padding:2px 12px;vertical-align:middle' "
           "onclick='setAutoCalDriftPercent" +
           s + "()'>Save</button>";
       content += "</td></tr>";
