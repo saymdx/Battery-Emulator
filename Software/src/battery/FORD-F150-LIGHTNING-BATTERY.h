@@ -7,7 +7,7 @@
  * the Lightning's own capacities and voltage limits.
  *
  * Extended range: 96S5P SK On NCM9, ~143 kWh gross / 131 kWh usable, 408 Ah
- * Standard range: 91S4P (some early packs 90S4P), ~107.6 kWh gross / 98 kWh usable, 326 Ah
+ * Standard range: 90S4P, ~107.6 kWh gross / 98 kWh usable, 326 Ah
  *
  * Current (0x07B), SOC (0x24C) and min/max temperature (0x444) follow the signal layout that was correlated
  * against OBD PIDs on a 2022 Extended Range truck: https://github.com/commaai/opendbc/pull/4108

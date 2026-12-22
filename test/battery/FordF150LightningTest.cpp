@@ -54,11 +54,11 @@ TEST_F(FordF150LightningTests, ExtendedRange) {
 }
 
 TEST_F(FordF150LightningTests, StandardRange) {
-  set_cells(91);
+  set_cells(90);
   update(10);
   EXPECT_EQ(datalayer.battery.info.total_capacity_Wh, 107600u);
-  EXPECT_EQ(datalayer.battery.info.max_design_voltage_dV, 3822);
-  EXPECT_EQ(datalayer.battery.info.min_design_voltage_dV, 2730);
+  EXPECT_EQ(datalayer.battery.info.max_design_voltage_dV, 3780);
+  EXPECT_EQ(datalayer.battery.info.min_design_voltage_dV, 2700);
 }
 
 TEST_F(FordF150LightningTests, PartialCellReadoutDoesNotLowerTheLimits) {

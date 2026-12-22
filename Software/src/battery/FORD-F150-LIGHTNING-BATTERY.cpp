@@ -27,7 +27,7 @@ void FordF150LightningBattery::update_pack_limits() {
 
   if (cells == 96) {
     datalayer.battery.info.total_capacity_Wh = CAPACITY_EXTENDED_RANGE_WH;
-  } else if (cells == 90 || cells == 91) {
+  } else if (cells == 90) {
     datalayer.battery.info.total_capacity_Wh = CAPACITY_STANDARD_RANGE_WH;
   } else {
     return;  // Not a known Lightning pack, stay on the limits from setup()
