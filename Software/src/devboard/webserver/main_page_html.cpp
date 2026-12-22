@@ -303,18 +303,10 @@ static void append_bms_status(CheckedHtml& content) {
   content += row("Стан BMS", text);
 }
 
-/* The big card: the installation, which is the battery itself when there is only one. It carries
-   exactly what leaves for the inverter: the scaled SOC and capacity, and the limits the inverter is
-   actually given along with what is setting them. pack_index 0 is the combined card of several
-   packs; it leaves the cells and temperatures to the cards of the packs right below it. */
-static void render_main_card(CheckedHtml& content, const BatteryCardView& v, uint8_t pack_index) {
-  const bool scaled = datalayer.battery_settings.soc_scaling_active;
-  const bool stopped = datalayer.system.info.equipment_stop_active;
-  const uint16_t soc = scaled ? v.reported_soc : v.real_soc;
-
-  content += "<div class='k bat ";
-  content += emulator_status_class();
-  content += "'><div class=s><div><div class=h><span>SOC</span><b>" + String(soc / 100.0f, 2) +
+/* SOC as a filled battery and SOH, on top of every battery card. real_soc is shown below when the
+   SOC the inverter sees is a rescaled one. */
+static void append_soc(CheckedHtml& content, const BatteryCardView& v, uint16_t soc, bool scaled) {
+  content += "<div class=s><div><div class=h><span>SOC</span><b>" + String(soc / 100.0f, 2) +
              "%</b></div><div class=b><i style='width:" + String((int)(soc > 10000 ? 100 : soc / 100)) + "%'></i></div>";
   if (scaled) {
     content += "<span>Реальний: " + String(v.real_soc / 100.0f, 2) + "%</span>";
@@ -322,37 +314,63 @@ static void render_main_card(CheckedHtml& content, const BatteryCardView& v, uin
   // Unknown until the integration has decoded one, rather than the default shown as if it had been read
   content += "</div><div class=v><span>SOH</span><b>" +
              (v.soh_available ? String(v.soh_pptt / 100.0f, 2) + "%" : String("—")) + "</b></div></div>";
+}
 
-  const char* charge_source =
-      stopped ? ""
-              : limit_source(datalayer.battery_settings.remote_settings_limit_charge,
-                             datalayer.battery_settings.user_settings_limit_charge);
-  const char* discharge_source =
-      stopped ? ""
-              : limit_source(datalayer.battery_settings.remote_settings_limit_discharge,
-                             datalayer.battery_settings.user_settings_limit_discharge);
-  // One source for both directions goes in the title, two different ones go by their limits
-  const bool same_source = strcmp(charge_source, discharge_source) == 0;
+/* One battery card. pack_number 0 is the combined card of several packs and 1-3 are the packs; system
+   marks the card that speaks for the installation, which is the battery itself when there is only one.
+
+   The system card carries exactly what leaves for the inverter: the scaled SOC and capacity, and the
+   limits the inverter is actually given along with what is setting them. The combined card leaves the
+   cells and temperatures to the cards of the packs right below it.
+
+   The card of one pack of several looks the same but carries only that pack: real SOC and capacity
+   with no scaling, since the SOC window is a system-wide setting, and the limits its own BMS asked
+   for. A zero there is a limit like any other: that BMS allows nothing right now. */
+static void render_battery_card(CheckedHtml& content, const BatteryCardView& v, uint8_t pack_number, bool system) {
+  const bool scaled = system && datalayer.battery_settings.soc_scaling_active;
+  const bool stopped = system && datalayer.system.info.equipment_stop_active;
+
+  if (system) {
+    content += "<div class='k bat ";
+    content += emulator_status_class();
+    content += "'>";
+  } else {
+    content += datalayer.system.status.system_status == FAULT ? "<div class='k pk e'>" : "<div class='k pk'>";
+    content += "<h2>Батарея " + String((int)pack_number) + "</h2>";
+  }
+  append_soc(content, v, scaled ? v.reported_soc : v.real_soc, scaled);
+
   String title = "Струм";
   String discharge_limit = String(v.max_discharge_current_dA / 10.0f, 1) + " А";
   String charge_limit = String(v.max_charge_current_dA / 10.0f, 1) + " А";
-  if (same_source) {
-    title += String(" ") + charge_source;
-  } else {
-    discharge_limit += String(" ") + discharge_source;
-    charge_limit += String(" ") + charge_source;
+  if (system && !stopped) {
+    const char* charge_source = limit_source(datalayer.battery_settings.remote_settings_limit_charge,
+                                             datalayer.battery_settings.user_settings_limit_charge);
+    const char* discharge_source = limit_source(datalayer.battery_settings.remote_settings_limit_discharge,
+                                                datalayer.battery_settings.user_settings_limit_discharge);
+    // One source for both directions goes in the title, two different ones go by their limits
+    if (strcmp(charge_source, discharge_source) == 0) {
+      title += String(" ") + charge_source;
+    } else {
+      discharge_limit += String("<i>") + discharge_source + "</i>";
+      charge_limit += String("<i>") + charge_source + "</i>";
+    }
   }
+  char power_id[4] = "p0";
+  char current_id[4] = "i0";
+  power_id[1] += pack_number;
+  current_id[1] += pack_number;
   content += "<div class=gs>";
-  content += gauge("gp", "Потужність",
+  content += gauge(power_id, "Потужність",
                    needle_angle(v.active_power_W, v.max_discharge_power_W, v.max_charge_power_W, 4000.0f),
                    power_text(v.active_power_W), power_text(v.max_discharge_power_W), power_text(v.max_charge_power_W),
                    stopped);
-  content += gauge("gi", title,
+  content += gauge(current_id, title,
                    needle_angle(v.current_dA, v.max_discharge_current_dA, v.max_charge_current_dA, 100.0f),
                    String(v.current_dA / 10.0f, 1) + " А", discharge_limit, charge_limit, stopped);
   content += "</div><div class=t><div class=v><span>Напруга</span><b>" + String(v.voltage_dV / 10.0f, 1) +
              " В</b></div>";
-  if (pack_index != 0) {
+  if (pack_number != 0) {
     content += "<div class=v><span>Температура мін / макс</span><b>" + String(v.temperature_min_dC / 10.0f, 1) + " / " +
                String(v.temperature_max_dC / 10.0f, 1) + " °C</b></div>";
   }
@@ -364,41 +382,17 @@ static void render_main_card(CheckedHtml& content, const BatteryCardView& v, uin
                " кВт·год</span>";
   }
   content += "</div>";
-  if (pack_index != 0) {
-    append_cells(content, v, datalayer.battery, 1);
-    append_bms_status(content);
+  if (pack_number != 0) {
+    append_cells(content, v, pack_data(pack_number), pack_number);
   }
-  content += "<p>";
-  content += battery_activity(v.current_dA);
-  content += limiting_factor_text(v.current_dA);
-  content += "</p></div>";
-}
-
-/* One pack of several: only its own figures, real SOC and capacity with no scaling, since the SOC
-   window is a system-wide setting, and the limits its own BMS asked for. */
-static void render_pack_card(CheckedHtml& content, const BatteryCardView& v, uint8_t pack_number) {
-  content += "<div class='k ";
-  content += (datalayer.system.status.system_status == FAULT) ? "e" : "";
-  content += "'><h2>Батарея " + String((int)pack_number) + "</h2>";
-  content += row("SOC", String(v.real_soc / 100.0f, 2) + "%");
-  content += row("SOH", v.soh_available ? String(v.soh_pptt / 100.0f, 2) + "%" : String("—"));
-  content += row("Напруга", String(v.voltage_dV / 10.0f, 1) + " В");
-  content += row("Струм", String(v.current_dA / 10.0f, 1) + " А");
-  content += row("Потужність", power_text(v.active_power_W));
-  content += row("Ємність", kwh_text(v.remaining_capacity_Wh) + " / " + kwh_text(v.total_capacity_Wh) + " кВт·год");
-  /* A zero here is a limit like any other: this pack's BMS allows nothing right now */
-  content += row("Розряд до", power_text(v.max_discharge_power_W) + ", " +
-                                  String(v.max_discharge_current_dA / 10.0f, 1) + " А");
-  content += row("Заряд до",
-                 power_text(v.max_charge_power_W) + ", " + String(v.max_charge_current_dA / 10.0f, 1) + " А");
-  content += row("Температура",
-                 String(v.temperature_min_dC / 10.0f, 1) + " / " + String(v.temperature_max_dC / 10.0f, 1) + " °C");
-  append_cells(content, v, pack_data(pack_number), pack_number);
   if (pack_number == 1) {
     append_bms_status(content);
   }
   content += "<p>";
   content += battery_activity(v.current_dA);
+  if (system) {
+    content += limiting_factor_text(v.current_dA);
+  }
   content += "</p></div>";
 }
 
@@ -674,21 +668,21 @@ static bool render_live(CheckedHtml& content) {
     fill_card_view_aggregate(view);
     if (datalayer.system.info.configured_batteries > 1) {
       // The whole installation on top, then the packs
-      render_main_card(content, view, 0);
+      render_battery_card(content, view, 0, true);
       content += "<div class=ps>";
       fill_card_view(view, datalayer.battery);
-      render_pack_card(content, view, 1);
+      render_battery_card(content, view, 1, false);
       fill_card_view(view, datalayer.battery2);
-      render_pack_card(content, view, 2);
+      render_battery_card(content, view, 2, false);
       if (battery3) {
         fill_card_view(view, datalayer.battery3);
-        render_pack_card(content, view, 3);
+        render_battery_card(content, view, 3, false);
       }
       content += "</div>";
     } else {
       /* The pack and the installation are the same thing, so read the aggregate: it is what the
          inverter is given, and it already holds this pack's scaled figures. */
-      render_main_card(content, view, 1);
+      render_battery_card(content, view, 1, true);
     }
     content += "</div>";
   }
@@ -736,10 +730,11 @@ static const char main_page_head[] =
 .g{display:flex;flex-direction:column;align-items:center;min-width:0}.g>b{font-size:21px;line-height:25px;font-variant-numeric:tabular-nums}
 .d{width:100%;max-width:150px;aspect-ratio:160/92}.d svg{width:100%;height:100%;display:block}
 .lim{width:100%;display:flex;justify-content:space-between;gap:6px;margin-top:4px}.lim span{text-align:left}.lim span+span{text-align:right}
-#pg .lim span{font-size:13px;line-height:16px;color:#8CC4F7}#pg .lim span+span{color:#8FE3E0}.lim b{display:block;color:#fff}
+#pg .lim span{font-size:13px;line-height:16px;color:#8CC4F7}#pg .lim span+span{color:#8FE3E0}.lim b{display:block;color:#fff;white-space:nowrap}.lim b i{display:block}
 .t{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.t .v:only-child{grid-column:span 2}
 .c{display:flex;flex-direction:column;gap:3px;padding-top:8px;border-top:1px solid #2F6391;text-decoration:none}
 .m{display:flex;align-items:flex-end;gap:1px;height:56px}.m:empty{display:none}.m i{flex:1;min-width:0;background:#4DA3F0}.m .x{background:#fff}
+.pk{padding:14px 18px}.pk h2{text-align:center}
 .ps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 10px}
 .r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:left}.r b{text-align:right;font-size:16px}
 .y{background:#0E2540;flex-grow:1;justify-content:center}#pg .y .r span{font-size:16px;line-height:20px;color:#fff}
@@ -753,7 +748,8 @@ static const char main_page_head[] =
 .act{gap:6px;margin-bottom:8px}.act button{padding:6px 4px;font-size:14px}#pg .y .r span,.y .r b{font-size:14px;line-height:18px}
 .bats{display:contents}.bat{grid-area:bat;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr);grid-template-areas:'s g' 't g' 'q g' 'c c' 'r r' 'p p';align-content:space-between;gap:6px 18px}
 .s{grid-area:s;gap:10px}.gs{grid-area:g;border-width:0 0 0 1px;padding:0 0 0 14px;gap:14px;align-content:center}.bat .t{grid-area:t;grid-template-columns:auto auto;justify-content:space-around}.q{grid-area:q}.bat .c{grid-area:c;padding-top:6px;flex-flow:row wrap;justify-content:space-between;align-items:center}.bat .m{flex:0 0 100%}.bat>.r{grid-area:r}.bat>p{grid-area:p;padding-top:6px;font-size:15px}
-.h b,.s .v b{font-size:20px;line-height:24px}.s .v{padding-top:0}.v b,.c>b{font-size:16px;line-height:20px}.bat .v span{font-size:13px;line-height:16px}.m{height:44px}.ps{grid-area:ps;gap:0 8px}
+.h b,.s .v b{font-size:20px;line-height:24px}.s .v{padding-top:0}.v b,.c>b{font-size:16px;line-height:20px}.bat .v span{font-size:13px;line-height:16px}.m{height:44px}.ps{grid-area:ps;gap:0 8px}#pg .bat .lim span{font-size:11.5px}.two .bat{align-content:space-evenly;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.two .bat .d{max-width:180px}.two .bat .g>b{font-size:24px;line-height:28px}.pk .gs{border-width:1px 0;padding:6px 0;gap:10px}.pk .t{grid-template-columns:auto auto;justify-content:space-around}
+.ps>:nth-child(3),.ps>:nth-last-child(3),.ps>:nth-child(2):nth-last-child(2){padding:10px 12px}.pk:nth-last-child(n+3) .lim span,.pk:nth-last-child(n+3)~.pk .lim span{font-size:11px!important}.pk .m{height:40px}
 .nav{display:flex;margin-bottom:8px}.nav button{flex:1 1 auto;min-height:40px}
 .inf{flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:3px 14px;margin:0;padding:8px 16px}#pg .inf>span{font-size:12.5px;line-height:16px}}
 @media(prefers-reduced-motion:reduce){#pg *{transition:none!important}}
