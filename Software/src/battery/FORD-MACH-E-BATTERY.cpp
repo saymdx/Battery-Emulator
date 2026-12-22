@@ -37,6 +37,28 @@ void FordMachEBattery::parseDTCResponse() {
   datalayer.battery.dtc.dtc_read_failed = false;
 }
 
+void FordMachEBattery::update_pack_limits() {
+  if (datalayer.battery.info.number_of_cells == 90) {  //NMC
+    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_90S_WH;
+    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_90S_DV;
+    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_90S_DV;
+  } else if (datalayer.battery.info.number_of_cells == 96) {  //75.7 kWh NMC LGES
+    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_96S_WH;
+    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_96S_DV;
+    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_96S_DV;
+  } else if (datalayer.battery.info.number_of_cells == 94) {  //98.8 kWh NMC LGES
+    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_94S_WH;
+    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_94S_DV;
+    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_94S_DV;
+  } else if (datalayer.battery.info.number_of_cells == 108) {  //78.2 kWh LFP CATL
+    datalayer.battery.info.chemistry = LFP;
+    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_108S_WH;
+    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_108S_DV;
+    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_108S_DV;
+    datalayer.battery.info.max_cell_voltage_mV = MAX_CELL_VOLTAGE_LFP_MV;
+  }
+}
+
 void FordMachEBattery::update_values() {
 
   datalayer.battery.status.real_soc = battery_soc;
@@ -113,25 +135,7 @@ void FordMachEBattery::update_values() {
     }
   }
 
-  if (datalayer.battery.info.number_of_cells == 90) {  //NMC
-    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_90S_WH;
-    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_90S_DV;
-    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_90S_DV;
-  } else if (datalayer.battery.info.number_of_cells == 96) {  //75.7 kWh NMC LGES
-    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_96S_WH;
-    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_96S_DV;
-    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_96S_DV;
-  } else if (datalayer.battery.info.number_of_cells == 94) {  //98.8 kWh NMC LGES
-    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_94S_WH;
-    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_94S_DV;
-    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_94S_DV;
-  } else if (datalayer.battery.info.number_of_cells == 108) {  //78.2 kWh LFP CATL
-    datalayer.battery.info.chemistry = LFP;
-    datalayer.battery.info.total_capacity_Wh = MAX_CAPACITY_108S_WH;
-    datalayer.battery.info.max_design_voltage_dV = MAX_PACK_VOLTAGE_108S_DV;
-    datalayer.battery.info.min_design_voltage_dV = MIN_PACK_VOLTAGE_108S_DV;
-    datalayer.battery.info.max_cell_voltage_mV = MAX_CELL_VOLTAGE_LFP_MV;
-  }
+  update_pack_limits();
 
   // Check vehicle specific safeties
   if (polled_12V < 11800) {

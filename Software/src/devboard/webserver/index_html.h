@@ -10,9 +10,14 @@
 #define INDEX_HTML_FAVICON_LINK ""
 #endif  // SMALL_FLASH_DEVICE
 
-#define INDEX_HTML_HEADER                                                                                                           \
-  R"rawliteral(<!doctype html><html><head><meta charset="utf-8"><title>Battery Emulator</title>)rawliteral" INDEX_HTML_FAVICON_LINK \
-  R"rawliteral(<meta content="width=device-width"name=viewport><style>html{font-family:Arial;display:inline-block;text-align:center}h2{font-size:3rem}body{max-width:800px;margin:0 auto}</style><body>)rawliteral"
+// Settings page: offers the Ford F-150 Lightning (battery type 63) the same manual power options as the Mach-E
+#define INDEX_HTML_LIGHTNING_CSS \
+  "<style>form[data-battery='63'] :is(.if-estimated,.if-chgestimated){display:contents}</style>"
+
+#define INDEX_HTML_HEADER                                                                                                                                                                                                              \
+  R"rawliteral(<!doctype html><html><head><meta charset="utf-8"><title>Battery Emulator</title>)rawliteral" INDEX_HTML_FAVICON_LINK                                                                                                    \
+  R"rawliteral(<meta content="width=device-width"name=viewport><style>html{font-family:Arial;display:inline-block;text-align:center}h2{font-size:3rem}body{max-width:800px;margin:0 auto}</style>)rawliteral" INDEX_HTML_LIGHTNING_CSS \
+  "<body>"
 #define INDEX_HTML_FOOTER R"rawliteral(</body></html>)rawliteral";
 
 // Help buttons (help.js). A page carries only this tag; the loader is cached by the browser and

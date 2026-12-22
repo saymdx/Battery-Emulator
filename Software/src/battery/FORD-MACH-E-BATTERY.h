@@ -18,7 +18,10 @@ class FordMachEBattery : public CanBattery {
   bool supports_read_DTC() { return true; }
   void read_DTC() { UserRequestDTCreadout = true; }
 
- private:
+ protected:
+  // Sets capacity and voltage limits from the detected number of cells
+  virtual void update_pack_limits();
+
   FordMachEHtmlRenderer renderer;
   bool UserRequestDTCreset = false;
   bool UserRequestDTCreadout = false;
