@@ -75,8 +75,8 @@ void append_cell_json(String& out, const DATALAYER_BATTERY_TYPE& pack) {
 // Page chrome. The More Battery Info link carries location.search along, so the pack selected here
 // stays selected there; the browser assembles it, nothing is built on the ESP.
 const char page_head[] = INDEX_HTML_SUBPAGE_STYLE
-    R"html(.container{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
-.cell{padding:5px 2px;border:1px solid #2F6391;border-radius:6px;font-size:13px;line-height:17px;cursor:pointer}
+    R"html(.container{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px}
+.cell{padding:5px 0;border:1px solid #2F6391;border-radius:6px;font-size:13px;line-height:17px;cursor:pointer}
 .lv{color:#FF8A80}
 #volt{font-weight:700;line-height:24px}
 #graph{display:flex;align-items:flex-end;height:200px;margin-top:8px;cursor:pointer;touch-action:pan-y}
