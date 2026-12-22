@@ -523,53 +523,9 @@
         pattern="[A-Za-z0-9_\-]+"
         placeholder="%DEFAULTHOSTNAME%" />
 
-        <label>Use static IP address: </label>
-        <input type='checkbox' name='STATICIP' value='on' %STATICIP% />
-
-        <div class='if-staticip'>
-        <label>Local IP: </label>
-        <input type='text' name='LOCALIP' value="%LOCALIP%" pattern="%IPPATTERN%"
-              inputmode="decimal" placeholder="%LOCALIPPH%" />
-
-        <label>Gateway: </label>
-        <input type='text' name='GATEWAY' value="%GATEWAY%" pattern="%IPPATTERN%"
-              inputmode="decimal" placeholder="%GATEWAYPH%" />
-
-        <label>Subnet mask: </label>
-        <input type='text' name='SUBNET' value="%SUBNET%" pattern="%IPPATTERN%"
-              inputmode="decimal" placeholder="%SUBNETPH%" />
-
-        <label>DNS server: </label>
-        <input type='text' name='DNS' value="%DNS%" pattern="%IPPATTERN%"
-              inputmode="decimal" placeholder="%DNSPH%" />
-        </div>
-
-        <script> //Ticking static IP with empty fields adopts the addresses currently in use (the DHCP lease)
-        document.querySelector('input[name="STATICIP"]').addEventListener('change', function() {
-          if (!this.checked) return;
-          ['LOCALIP', 'GATEWAY', 'SUBNET', 'DNS'].forEach(function(name) {
-            const field = document.querySelector('input[name="' + name + '"]');
-            if (field && !field.value && field.placeholder.includes('.')) {
-              field.value = field.placeholder;
-            }
-          });
-        });
-        </script>
-
         <label>NTP server: </label>
         <input type='text' name='NTPSERVER' value="%NTPSERVER%" pattern="[A-Za-z0-9.\-]+"
         placeholder="%NTPSERVERPH%" />
-
-        <script> //Like the addresses, ticking static IP adopts the NTP server DHCP hands out, as there is no DHCP then
-        document.querySelector('input[name="STATICIP"]').addEventListener('change', function() {
-          const field = document.querySelector('input[name="NTPSERVER"]');
-          if (this.checked && !field.value) {
-            field.value = field.placeholder;
-          } else if (!this.checked && field.value == field.placeholder) {
-            field.value = '';  // Unticked before saving: it keeps following DHCP
-          }
-        });
-        </script>
 
         <label>Broadcast Wi-Fi Access Point: </label>
         <input type='checkbox' name='WIFIAPENABLED' value='on' %WIFIAPENABLED% />
@@ -1117,9 +1073,38 @@
       <input type='text' name='SSID' value="%SSID%" pattern="[ -~]{1,32}" />
       <label>Пароль</label>
       <input type='password' name='PASSWORD' value="%PASSWORD%" autocomplete="new-password" pattern="[ -~]{8,63}" placeholder='Порожньо = без змін' />
+      <label>Статична IP-адреса</label>
+      <input type='checkbox' name='STATICIP' value='on' %STATICIP% />
+      <div class='if-staticip'>
+        <label>IP-адреса плати</label>
+        <input type='text' name='LOCALIP' value="%LOCALIP%" pattern="%IPPATTERN%" inputmode="decimal" placeholder="%LOCALIPPH%" />
+        <label>Шлюз (роутер)</label>
+        <input type='text' name='GATEWAY' value="%GATEWAY%" pattern="%IPPATTERN%" inputmode="decimal" placeholder="%GATEWAYPH%" />
+        <label>Маска підмережі</label>
+        <input type='text' name='SUBNET' value="%SUBNET%" pattern="%IPPATTERN%" inputmode="decimal" placeholder="%SUBNETPH%" />
+        <label>Сервер DNS</label>
+        <input type='text' name='DNS' value="%DNS%" pattern="%IPPATTERN%" inputmode="decimal" placeholder="%DNSPH%" />
+      </div>
     </div>
     <button type='submit' class='wide'>Зберегти</button>
   </form>
+
+  <script> //Ticking static IP fills empty fields with the addresses in use now (the DHCP lease)
+  (function() {
+    const box = document.querySelector('input[name="STATICIP"]');
+    function field(name) { return document.querySelector('input[name="' + name + '"]'); }
+    //Without all three the board would drop off the network, so they must be filled in while it is on
+    function need() { ['LOCALIP', 'GATEWAY', 'SUBNET'].forEach(function(name) { field(name).required = box.checked; }); }
+    box.addEventListener('change', function() {
+      need();
+      if (!box.checked) return;
+      ['LOCALIP', 'GATEWAY', 'SUBNET', 'DNS'].forEach(function(name) {
+        if (!field(name).value && field(name).placeholder.includes('.')) field(name).value = field(name).placeholder;
+      });
+    });
+    need();
+  })();
+  </script>
 
   <button type='button' class='wide dk' onclick="location.href='/settings?page=general'">Сервісні налаштування &rarr;</button>
 </div>

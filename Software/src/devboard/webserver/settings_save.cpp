@@ -1,5 +1,6 @@
 #include "settings_save.h"
 #include <Arduino.h>
+#include <WiFi.h>
 #include <functional>
 #include <string>
 #include "../../battery/BATTERIES.h"
@@ -18,6 +19,7 @@
 #include "../../shunt/QNHCK2-16.h"
 #include "../../shunt/Shunt.h"
 #include "../mqtt/mqtt.h"
+#include "../network/ntp.h"
 #include "../utils/logging.h"
 #include "../wifi/wifi.h"
 #include "main_page_html.h"
@@ -26,7 +28,7 @@ extern bool settingsUpdated;
 
 void register_save_settings_routes(AsyncWebServer& server) {
   const char* boolSettingNames[] = {
-      "DBLBTR",        "CNTCTRL",      "CNTCTRLDBL",   "PWMCNTCTRL",     "PERBMSRESET", "STATICIP",
+      "DBLBTR",        "CNTCTRL",      "CNTCTRLDBL",   "PWMCNTCTRL",     "PERBMSRESET",
       "REMBMSRESET",   "EXTPRECHARGE", "USBENABLED",   "CANLOGUSB",      "WEBENABLED",  "WIFIAPENABLED",
       "MQTTENABLED",   "NOINVDISC",    "HADISC",       "MQTTCELLV",      "GTWRHD",      "DIGITALHVIL",
       "PERFPROFILE",   "INTERLOCKREQ", "SOCESTIMATED", "PYLONOFFSET",    "PYLONORDER",  "DEYEBYD",
@@ -57,7 +59,7 @@ void register_save_settings_routes(AsyncWebServer& server) {
 
   const char* stringSettingNames[] = {
       "APPASSWORD", "HOSTNAME", "MQTTSERVER", "MQTTUSER", "MQTTPASSWORD", "HTTPUSER", "HTTPPASS",
-      "LOCALIP",    "GATEWAY",  "SUBNET",     "DNS",      "HADISCTOPIC",  "SYSLOGIP", "ESPNOWMACS",
+      "HADISCTOPIC", "SYSLOGIP", "ESPNOWMACS",
 #ifndef SMALL_FLASH_DEVICE
       "GIVSERIAL",
 #endif  // SMALL_FLASH_DEVICE
@@ -342,7 +344,35 @@ void register_save_settings_routes(AsyncWebServer& server) {
       request->send(400, "text/plain", "Bad Request");
       return;
     }
+    static const char* const address_names[] = {"LOCALIP", "GATEWAY", "SUBNET", "DNS"};
+    auto fixed = request->getParam("STATICIP", true);
+    const bool static_ip = fixed != nullptr && fixed->value() == "on";
+    if (static_ip) {
+      // A missing or mistyped address would leave the board out of reach. Only the DNS server may be
+      // left out: the gateway is used then
+      for (const char* address_name : address_names) {
+        auto address = request->getParam(address_name, true);
+        const bool given = address != nullptr && !address->value().isEmpty();
+        IPAddress parsed;
+        if (given ? !parsed.fromString(address->value().c_str()) : strcmp(address_name, "DNS") != 0) {
+          request->send(400, "text/plain; charset=utf-8",
+                        "Для статичної адреси потрібні правильні IP-адреса, шлюз і маска підмережі.");
+          return;
+        }
+      }
+    }
     BatteryEmulatorSettingsStore settings;
+    settings.saveBool("STATICIP", static_ip);
+    for (const char* address_name : address_names) {
+      auto address = request->getParam(address_name, true);
+      if (address != nullptr) {
+        settings.saveString(address_name, address->value().c_str());
+      }
+    }
+    if (static_ip && settings.getString("NTPSERVER").isEmpty() && !ntp_dhcp_server().isEmpty()) {
+      // No DHCP from now on, so keep the time server it named
+      settings.saveString("NTPSERVER", ntp_dhcp_server().c_str());
+    }
     settings.saveString("SSID", name->value().c_str());
     ssid = name->value().c_str();
     if (key != nullptr && !key->value().isEmpty()) {  // blank = keep existing (the field is rendered empty)
