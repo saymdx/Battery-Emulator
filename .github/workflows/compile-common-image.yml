@@ -2,7 +2,7 @@ name: 🔋 Compile Common Images
 
 on:
   push:
-    branches: [main, felicity-can485]
+    branches: [main, be]
   pull_request:
   workflow_call:
     inputs:
@@ -23,12 +23,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - board_name: "Lilygo T-CAN485 Felicity"
-            pio_env: "lilygo_felicity_330"
-          - board_name: "Lilygo T-CAN485 Ford"
-            pio_env: "lilygo_ford_330"
-          - board_name: "Lilygo T-2CAN Felicity"
-            pio_env: "lilygo_2CAN_330"
+          - board_name: "T-CAN485"
+            pio_env: "t-can485"
+          - board_name: "T-2CAN"
+            pio_env: "t-2can"
 
     steps:
     - uses: actions/checkout@v7
@@ -143,20 +141,16 @@ jobs:
           const releaseVersion = process.env.RELEASE_VERSION || '';
           const board = process.env.BOARD_NAME.replace(/\s+/g, '');
 
-          const sanitize = (s) => s.replace(/[":<>|*?\\/\r\n]/g, '-');
-
           let context_seg;
           if (releaseVersion) {
             context_seg = releaseVersion;
           } else if (context.eventName === 'pull_request') {
             const sha = context.payload.pull_request.head.sha.slice(0, 7);
             context_seg = `pr${context.payload.pull_request.number}-${sha}`;
-          } else { // push
-            const sha = context.sha.slice(0, 7);
-            context_seg = `${sanitize(process.env.GITHUB_REF_NAME)}-${sha}`;
           }
 
-          core.setOutput('prefix', `BE_${context_seg}_${board}`);
+          // A push gives just the board name: BE_T-2CAN.ota.bin
+          core.setOutput('prefix', context_seg ? `BE_${context_seg}_${board}` : `BE_${board}`);
 
     - name: Rename release artifacts for ${{ matrix.board_name }}
       env:
