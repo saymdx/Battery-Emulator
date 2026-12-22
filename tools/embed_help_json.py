@@ -1,9 +1,8 @@
 """PlatformIO pre-build script: embed web_data/help/help.json in the firmware.
 
 Writes a gzipped, whitespace-free copy of the help texts to help_json_autogen.h, which
-webserver.cpp serves as /help.json on devices without SMALL_FLASH_DEVICE. The help buttons then
-work without internet (for example during first setup over the emulator's own access point),
-while the copy on GitHub, which can be newer, still refreshes the browser's cache when reachable.
+webserver.cpp serves as /help.json. The help buttons then work without internet, for example during
+first setup over the emulator's own access point.
 
 The header is regenerated on every build from the help.json in the checkout and is not
 committed, so text changes never touch the firmware sources. A missing or invalid help.json

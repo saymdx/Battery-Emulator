@@ -8,19 +8,17 @@
 
 const char EVENTS_HTML_START[] = INDEX_HTML_NAV_LINK
     R"=====(
-<style>body{background-color:#000;color:#fff}.event-log{display:flex;flex-direction:column}.event{display:flex;flex-wrap:wrap;border:1px solid #fff;padding:10px}.event>div{flex:1;min-width:90px;word-break:break-word}.event>div:first-child{flex:5;text-align:left}.event>div:nth-child(3){flex:3}.event>div:last-child{flex:1 1 100%;padding-top:4px;text-align:left}</style>)=====" INDEX_HTML_NAV_START
+<style>body{padding:0 12px 16px}.event{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:#12304F;border:1px solid transparent;border-radius:28px;padding:14px 18px;margin-bottom:10px;text-align:left;font-size:13px;color:#B4CDE4}.event>div:first-child{grid-column:1/4;font-size:14px;font-weight:700;color:#fff;overflow-wrap:anywhere}.event>div:nth-child(2){background:#1D5B94;color:#fff;border-radius:6px;padding:3px 8px;font-weight:700}.event>div:nth-child(3){order:3;white-space:nowrap}.event>div:nth-child(4){order:4}.event>div:nth-child(5){order:5;grid-column:3/5}.event>div:nth-child(4)::before{content:'Кількість: '}.event>div:nth-child(5)::before{content:'Дані: '}.event>div:last-child{grid-column:1/-1;order:2;font-size:15px;line-height:20px;color:#fff}.w{border-color:#F2B84B}.w>div:nth-child(2){background:#F2B84B!important;color:#071425!important}.e{background:#7D1712;border-color:#FF8A80}.e>div:nth-child(2){background:#B3261E!important}.event[data-v]{display:none}</style>)=====" INDEX_HTML_NAV_START
     R"=====(<button onclick="askClear()">Clear all events</button>)=====" INDEX_HTML_NAV_END
-    R"=====(<div style="background-color:#303e47;padding:10px;margin-bottom:10px;border-radius:25px"><div class="event-log" id="log">
+    R"=====(<h1>Події</h1><div id="log">
 )=====";
-// The table's header row carries the version of the rows below it, so the page can ask for them
+// A hidden first row carries the version of the rows below it, so the page can ask for them
 // again only once something changed.
 const char EVENTS_HTML_HEADER_ROW[] =
-    "<div class='event' data-v='%08lx' style='background-color:#1e2c33;font-weight:700'><div>Event Type</div>"
-    "<div>Severity</div><div>Last Event</div><div>Count</div><div>Data</div><div>Message</div></div>";
+    "<div class='event' data-v='%08lx'></div>";
 const char EVENTS_HTML_END[] = R"=====(
-</div></div>
-<style>.event:nth-child(even){background-color:#455a64}.event:nth-child(odd){background-color:#394b52}</style>
-<script>const G=document.getElementById("log"),showEvent=()=>G.querySelectorAll(".sec-ago").forEach(n=>{n.innerText=new Date(Number(BigInt(Date.now())-BigInt(n.innerText))).toLocaleString();n.className=""}),askClear=()=>confirm("Are you sure you want to clear all events?")&&(location.href="/clearevents"),tick=()=>{clearTimeout(T);document.hidden||fetch("/events?since="+G.firstElementChild.dataset.v,{cache:"no-store"}).then(r=>{if(r.status!=204){if(!r.ok)throw 0;return r.text().then(h=>{G.innerHTML=h;showEvent()})}}).then(()=>G.style.opacity="",()=>G.style.opacity=.5).then(()=>{clearTimeout(T);T=setTimeout(tick,5000)})};let T;document.addEventListener("visibilitychange",tick);onload=()=>{showEvent();T=setTimeout(tick,5000)}
+</div>
+<script>const G=document.getElementById("log"),showEvent=()=>G.querySelectorAll(".sec-ago").forEach(n=>{n.innerText=new Date(Number(BigInt(Date.now())-BigInt(n.innerText))).toLocaleString('uk');n.className=""}),askClear=()=>confirm("Are you sure you want to clear all events?")&&(location.href="/clearevents"),tick=()=>{clearTimeout(T);document.hidden||fetch("/events?since="+G.firstElementChild.dataset.v,{cache:"no-store"}).then(r=>{if(r.status!=204){if(!r.ok)throw 0;return r.text().then(h=>{G.innerHTML=h;showEvent()})}}).then(()=>G.style.opacity="",()=>G.style.opacity=.5).then(()=>{clearTimeout(T);T=setTimeout(tick,5000)})};let T;document.addEventListener("visibilitychange",tick);onload=()=>{showEvent();T=setTimeout(tick,5000)}
 </script>
 )=====";
 
@@ -71,30 +69,10 @@ static void append_event_rows(String& content, uint32_t version) {
     EVENTS_ENUM_TYPE event_handle = event.event_handle;
     event_pointer = event.event_pointer;
 
-    // Get the event level string and determine background color
+    // Warnings and errors stand out by the class of their card
     String event_level = String(get_event_level_string(event_handle));
-    String bg_color;
-    String text_color = "#000000";
-
-    // Set colors based on event level
-    if (event_level == "INFO") {
-      bg_color = "#04b34f";
-    } else if (event_level == "WARNING") {
-      bg_color = "#ff9900";
-    } else if (event_level == "ERROR") {
-      bg_color = "#a6192e";
-      text_color = "#ffffff";
-    } else {
-      bg_color = "";
-    }
-
-    // Start event div with inline style for background color
-    content.concat("<div class='event'");
-    if (bg_color.length() > 0) {
-      content.concat(" style='background-color: " + bg_color + "; color: " + text_color + ";'>");
-    } else {
-      content.concat(">");
-    }
+    content.concat(event_level == "WARNING" ? "<div class='event w'>"
+                                            : (event_level == "ERROR" ? "<div class='event e'>" : "<div class='event'>"));
 
     content.concat("<div>" + String(get_event_enum_string(event_handle)) + "</div>");
     content.concat("<div>" + event_level + "</div>");
@@ -148,20 +126,12 @@ void send_events_page(AsyncWebServerRequest* request) {
 <button onclick="location.href='/'">Back to main page</button>
 <button onclick="askClear()">Clear all events</button>
 </div>
-<style>
-    .event:nth-child(even) {
-        background-color: #455a64;
-    }
-    .event:nth-child(odd) {
-        background-color: #394b52;
-    }
-</style>
 <script>
     var log = document.getElementById("log"), timer;
     function showEvent() {
         // Turns each "ms ago" into a local date and time, once
         log.querySelectorAll(".sec-ago").forEach(function (n) {
-            n.innerText = new Date(Number(BigInt(Date.now()) - BigInt(n.innerText))).toLocaleString();
+            n.innerText = new Date(Number(BigInt(Date.now()) - BigInt(n.innerText))).toLocaleString('uk');
             n.className = "";
         });
     }

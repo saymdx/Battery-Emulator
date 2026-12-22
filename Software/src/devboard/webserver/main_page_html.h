@@ -1,0 +1,23 @@
+#ifndef MAIN_PAGE_HTML_H
+#define MAIN_PAGE_HTML_H
+
+#include <Arduino.h>
+#include <string>
+
+class AsyncWebServerRequest;
+
+// The support number at the top of the main page. Editable, and hideable, on the service page
+#define SUPPORT_PHONE_DEFAULT ""
+extern std::string support_phone;
+extern bool support_phone_shown;
+
+// Reads both from the settings
+void load_support_phone();
+
+// Digits, spaces, dashes and brackets, with an optional leading plus. Empty is valid too
+bool support_phone_valid(const String& phone);
+
+// The main page, or only the part of it that changes, which the page polls as /live
+void send_main_page(AsyncWebServerRequest* request, bool live_only);
+
+#endif

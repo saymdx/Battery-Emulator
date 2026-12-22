@@ -163,7 +163,7 @@ class VolvoSpaHtmlRenderer : public BatteryHtmlRenderer {
     content.reserve(3300 + dtc.dtc_count * 200);
 
     content +=
-        "<h4 style='margin-top:20px;color:#27b06c;border-bottom:2px solid #27b06c;padding-bottom:5px;'>&#128295; "
+        "<h4 style='margin-top:20px;color:#fff;border-bottom:2px solid #4DA3F0;padding-bottom:5px;'>&#128295; "
         "Diagnostic Trouble Codes</h4>";
 
     if (dtc.dtc_last_read_millis == 0) {
@@ -186,7 +186,7 @@ class VolvoSpaHtmlRenderer : public BatteryHtmlRenderer {
         "<table style='margin:0 auto;text-align:left;border-collapse:separate;border-spacing:0;"
         "border:1px solid #4a5a64;border-radius:8px;overflow:hidden;'>";
     content +=
-        "<thead><tr style='background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;'>"
+        "<thead><tr style='background:#1D5B94;color:#fff;'>"
         "<th style='padding:10px 18px;text-align:left;'>DTC</th>"
         "<th style='padding:10px 18px;text-align:left;'>Status</th>"
         "<th style='padding:10px 18px;text-align:left;'>Description</th></tr></thead><tbody>";

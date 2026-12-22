@@ -44,13 +44,11 @@ String debug_logger_processor(void) {
   content += index_html_header;
   // Page format
   content += INDEX_HTML_NAV_LINK "<style>";
-  content += "body { background-color: black; color: white; font-family: Arial, sans-serif; }";
-  content += "button { padding: 10px 20px; margin-bottom: 20px; }";
+  content += "body { max-width: none; padding: 0 12px 16px; }";
   // One row however narrow the screen: the long log lines make the page scroll sideways anyway.
   content += ".subnav { flex-wrap: nowrap; width: max-content; min-width: 100%; }";
-  content +=
-      ".can-message { background-color: #404E57; margin-bottom: 5px; padding: 10px; border-radius: 5px; font-family: "
-      "monospace; }";
+  content += "pre { background: #0E2540; padding: 14px; border-radius: 14px; width: max-content; min-width: 100%; "
+             "box-sizing: border-box; }";
   content += "</style>";
   content += INDEX_HTML_NAV_START;
   if (datalayer.system.info.web_logging_active) {

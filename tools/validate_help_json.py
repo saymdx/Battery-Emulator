@@ -4,7 +4,7 @@
 Checks that
   - the file is {"wiki": "https://.../", "help": {key: text}}
   - every key belongs to something in the firmware: a settings form field (its name attribute in
-    settings_html.cpp) or a data-h attribute somewhere under Software/src
+    settings_html.cpp or settings_page_html.h) or a data-h attribute somewhere under Software/src
   - every data-h in the firmware has a text, so no page carries markup that shows nothing
   - texts are plain text, and links use the [label](path) form with a path relative to "wiki"
 
@@ -24,7 +24,7 @@ import unicodedata
 HERE = pathlib.Path(__file__).resolve().parent.parent
 HELP = HERE / "web_data" / "help" / "help.json"
 SRC = HERE / "Software" / "src"
-SETTINGS = SRC / "devboard" / "webserver" / "settings_html.cpp"
+SETTINGS = [SRC / "devboard" / "webserver" / name for name in ("settings_html.cpp", "settings_page_html.h")]
 
 LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 FIELD = re.compile(r"<(?:input|select|textarea)\b[^>]*?\bname=['\"]([A-Za-z0-9_]+)['\"]", re.S)
@@ -32,7 +32,7 @@ DATA_H = re.compile(r"\bdata-h=['\"]?([A-Za-z0-9_]+)")
 
 
 def firmware_keys():
-    fields = set(FIELD.findall(SETTINGS.read_text(encoding="utf-8")))
+    fields = {name for path in SETTINGS for name in FIELD.findall(path.read_text(encoding="utf-8"))}
     hooks = {}
     for path in sorted(SRC.rglob("*")):
         if path.suffix not in (".cpp", ".h") or "lib" in path.relative_to(SRC).parts[:1]:

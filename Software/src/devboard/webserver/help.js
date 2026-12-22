@@ -4,9 +4,8 @@
 // indentation of this file and writes help_js.h - re-run it after editing). Pages that want help
 // buttons only carry HELP_SCRIPT from index_html.h.
 //
-// The texts come from web_data/help/help.json on GitHub, cached in the browser for an hour.
-// Devices with enough flash also carry the copy the firmware was built with as /help.json
-// (tools/embed_help_json.py), used while there is no cached copy, and the only one offline.
+// The texts come from web_data/help/help.json, embedded in the firmware (tools/embed_help_json.py)
+// and served as /help.json, so they are the ones written for it and work without internet.
 // An element gets a help button when the file has an entry for it:
 //   - a form field, keyed by its name attribute; the button goes right of the field, sharing its
 //     grid cell through a wrapper, so the two stay on one line however narrow the screen. Every
@@ -25,23 +24,19 @@
 // itself still streams in, and buttons are added as their elements arrive instead of when the
 // whole page has loaded (the settings page takes seconds to stream from the ESP32).
 (function () {
-  var url = 'https://raw.githubusercontent.com/dalathegreat/Battery-Emulator/main/web_data/help/help.json';
-  var store, cached, cachedAt, open = [], help, wiki;
+  var open = [], help, wiki;
   try {
-    store = localStorage;
-    cached = store.beHelp;
-    cachedAt = +store.beHelpT;
     open = (sessionStorage.beHelpO || '').split(' ');
   } catch (e) {}
 
   var style = document.createElement('style');
   style.textContent =
-    '.hi,.hi:hover{background:none;border:0;margin:0 0 0 4px;padding:0 2px;color:#8ab4f8;font:inherit;cursor:pointer}' +
-    '.hi[aria-expanded=true]{color:#ffd54f}' +
-    '.hw{display:grid;grid-template-columns:minmax(0,250px) 1.6em;align-items:center}' +
-    '.hw>[type=checkbox]{justify-self:center}.hw>.hi{margin:0;justify-self:end}' +
-    '.hb{grid-column:1/-1;margin:0 0 6px;padding:8px 10px;border-radius:8px;background:#26343c;color:#ddd;' +
-    'font-size:.9em;font-weight:400;line-height:1.4;text-align:left}.hb a{color:#8ab4f8}';
+    '.hi,.hi:hover{background:none;border:0;margin:0;padding:8px 4px;min-height:0;color:#8CC4F7;font:inherit;cursor:pointer}' +
+    '.hi[aria-expanded=true]{color:#F2B84B}' +
+    '.hw{display:grid;grid-template-columns:minmax(0,1fr) 1.6em;align-items:center}' +
+    '.hw>[type=checkbox]{justify-self:start}.hw>.hi{margin:0;justify-self:end}' +
+    '.hb{grid-column:1/-1;margin:6px 0;padding:8px 10px;border-radius:8px;background:#0A1C31;color:#D6E8FA;' +
+    'font-size:.9em;font-weight:400;line-height:1.4;text-align:left}.hb a{color:#8CC4F7}';
   document.head.appendChild(style);
 
   // Remembers which boxes are open for the rest of the browser session.
@@ -99,7 +94,7 @@
       btn.type = 'button';
       btn.className = 'hi';
       btn.textContent = '\u24D8';
-      btn.setAttribute('aria-label', 'Help');
+      btn.setAttribute('aria-label', 'Підказка');
       btn.setAttribute('aria-expanded', false);
       function toggle(show) {
         var box = cell.nextElementSibling;
@@ -140,21 +135,6 @@
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   if (document.readyState == 'loading') document.addEventListener('DOMContentLoaded', scan);
 
-  function get(u) {
-    return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); });
-  }
-
-  // Show the cached copy straight away, and refresh it in the background once it is an hour old.
-  // With nothing cached, whichever of the device's copy and GitHub's answers first is shown; only
-  // GitHub's is cached. Without either, the page simply has no help buttons.
-  var shown = cached && apply(cached);
-  if (!shown || Date.now() - cachedAt > 36e5) {
-    if (!shown) get('/help.json').then(apply).catch(function () {});
-    get(url)
-      .then(function (t) {
-        try { store.beHelp = t; store.beHelpT = Date.now(); } catch (e) {}
-        apply(t);
-      })
-      .catch(function () {});
-  }
+  // Without the texts the page simply has no help buttons
+  fetch('/help.json').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(apply).catch(function () {});
 })();

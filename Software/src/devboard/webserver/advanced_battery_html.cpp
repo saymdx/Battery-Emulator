@@ -94,7 +94,8 @@ Battery* battery_at(unsigned index) {
 // there. Costs nothing in flash: the query string is read in the browser, not built on the ESP.
 // HELP_SCRIPT lets any renderer explain its panels with data-h attributes (texts in help.json).
 const char page_start[] = INDEX_HTML_HEADER HELP_SCRIPT INDEX_HTML_SUBPAGE_STYLE
-    R"html(h4{margin:.6em 0;line-height:1.2}
+    R"html(h4{margin:0;padding:7px 0;border-bottom:1px solid #1D4669;font-size:15px;line-height:19px;text-align:left}
+.battery-panel button{width:100%;margin-top:8px}.battery-panel h3{margin-top:14px}
 </style>)html" INDEX_HTML_NAV_START
     R"html(<button onclick="location.href='/cellmonitor'+location.search">Cellmonitor</button>)html" INDEX_HTML_NAV_END
     R"html(

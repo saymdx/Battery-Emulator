@@ -75,11 +75,12 @@ void append_cell_json(String& out, const DATALAYER_BATTERY_TYPE& pack) {
 // Page chrome. The More Battery Info link carries location.search along, so the pack selected here
 // stays selected there; the browser assembles it, nothing is built on the ESP.
 const char page_head[] = INDEX_HTML_SUBPAGE_STYLE
-    R"html(.container{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
-.cell{padding:4px;border:1px solid #fff;text-align:center}
-.lv{color:red}
-#graph{display:flex;align-items:flex-end;height:200px;border:1px solid #ccc;cursor:pointer;touch-action:pan-y}
-.bar{flex:1;border:1px solid #fff}
+    R"html(.container{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+.cell{padding:5px 2px;border:1px solid #2F6391;border-radius:6px;font-size:13px;line-height:17px;cursor:pointer}
+.lv{color:#FF8A80}
+#volt{font-weight:700;line-height:24px}
+#graph{display:flex;align-items:flex-end;height:200px;margin-top:8px;cursor:pointer;touch-action:pan-y}
+.bar{flex:1;background-clip:content-box!important;padding-right:1px}
 .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:10px 0}
 #val,.lgd{font-weight:700}
 .lgd{padding:2px 8px;border:1px solid transparent;border-radius:4px}
@@ -97,10 +98,9 @@ const char page_head[] = INDEX_HTML_SUBPAGE_STYLE
 // balancing without per cell flags.
 const char panel[] =
     "<div class='battery-panel'><div id='volt'></div><div id='val'>Value: ...</div><div id='graph'></div>"
-    "<div class='row'><span class='lgd' style='background:blue'>Idle</span>"
-    "<span id='lgd' class='lgd' style='color:#000' hidden></span>"
-    // Outlined rather than filled, the way a min/max bar is marked in the graph.
-    "<span class='lgd' style='border-color:red'>Min/Max</span></div>"
+    "<div class='row'><span class='lgd' style='background:#4DA3F0;color:#071425'>Idle</span>"
+    "<span id='lgd' class='lgd' style='color:#071425' hidden></span>"
+    "<span class='lgd' style='background:#fff;color:#071425'>Min/Max</span></div>"
     "<div id='cells' class='container'></div></div>";
 
 // U = where to poll, J = the data at the time the page was sent (see append_cell_json).
@@ -121,20 +121,20 @@ const char panel[] =
 // a tap or a mouse hover, so a swipe that scrolls the table does not move the selection.
 //
 // H(cell, selected) holds both colour schemes, so the bars take their initial colour from it too. A
-// selected bar turns white whatever its colour: the lighter cyan a balancing bar used to get was
-// next to invisible on the two pixel wide bars of a phone.
+// selected bar turns amber whatever its colour, which stays visible on the two pixel wide bars of a
+// phone. White is for the lowest and the highest cell.
 const char page_script[] = R"html(<script>
 const g=i=>document.getElementById(i),G=g('graph'),V=g('val'),C=g('cells'),T=g('volt'),Y=g('lgd'),P=G.parentNode;
-let d=[],b=[],p=-1,t;
-const H=(j,o,z=b[j])=>{G.children[j].style.background=o?'#fff':z?'#0ff':'blue';C.children[j].style.background=o?z?'#066':'blue':''},
+let d=[],b=[],p=-1,t,mn,mx;
+const H=(j,o,z=b[j])=>{G.children[j].style.background=o?'#F2B84B':z?'#8FE3E0':d[j]==mn||d[j]==mx?'#fff':'#4DA3F0';C.children[j].style.background=o?'#1D5B94':z?'#0F5A5E':''},
 S=i=>{if(p in d)H(p,0);H(p=i,1);V.textContent='Cell '+(i+1)+': '+d[i]+' mV'+(b[i]?' (balancing)':'')},
 draw=j=>{
 d=j.d;b=j.b;G.textContent=C.textContent='';
 const k=b.some(x=>x);
 Y.textContent=k?(j.p?'Pending':'Balancing'):j.a?'Balancing is active now!':'';
-Y.style.background=k?'#0ff':'#f90';Y.hidden=!Y.textContent;
+Y.style.background=k?'#8FE3E0':'#F2B84B';Y.hidden=!Y.textContent;
 if(!d.length){p=-1;V.textContent='Value: ...';T.textContent=j.n?j.n+' cells configured, but cellvoltages not yet read':'Amount of cells unknown. Cellvoltages not yet read';return}
-const mn=Math.min(...d),mx=Math.max(...d),lo=mn-20,sc=180/(mx-mn+40);
+mn=Math.min(...d);mx=Math.max(...d);const lo=mn-20,sc=180/(mx-mn+40);
 T.innerHTML='Min/Max: '+mn+'/'+mx+' mV<br>Delta: '+(mx-mn)+' mV'+(j.a?' (balancing now!)':'');
 d.forEach((mV,i)=>{
 const e=document.createElement('div'),r=document.createElement('div');
@@ -143,8 +143,7 @@ e.innerHTML='<span'+(mV<3000?' class=lv>':'>')+'Cell '+(i+1)+'<br>'+mV+' mV</spa
 e.onclick=e.onmouseover=()=>S(i);
 r.className='bar';
 r.style.height=(mV-lo)*sc+20+'px';
-if(b[i])r.style.borderColor='#0ff';
-if(mV==mn||mV==mx){e.style.borderColor='red';r.style.borderColor='red'}
+if(mV==mn||mV==mx)e.style.borderColor='#fff';
 G.appendChild(r);C.appendChild(e);H(i,0)});
 p in d?S(p):(p=-1,V.textContent='Value: ...')},
 tick=()=>{clearTimeout(t);if(document.hidden)return;let w=5000;

@@ -88,11 +88,9 @@ String can_replay_processor(void) {
   content += HELP_SCRIPT;
   // Page format
   content += INDEX_HTML_NAV_LINK "<style>";
-  content += "body { background-color: black; color: white; font-family: Arial, sans-serif; }";
-  content += "button { padding: 10px 20px; margin-bottom: 20px; }";
-  content +=
-      ".can-message { background-color: #404E57; margin-bottom: 5px; padding: 10px; border-radius: 5px; font-family: "
-      "monospace; }";
+  content += "body{padding:0 12px 16px}.settings-card>button{width:100%;margin-top:10px}h4{margin:18px 0 8px}";
+  content += "input[type=file]{width:100%;box-sizing:border-box}pre{overflow:auto;text-align:left}";
+  content += ".settings-card>input[type=checkbox]{vertical-align:middle}";
   content += "</style>";
   content += INDEX_HTML_NAV_START INDEX_HTML_NAV_END;
 
@@ -102,8 +100,7 @@ String can_replay_processor(void) {
   // that cannot do anything.
   if (configured_can_ports().empty()) {
     content +=
-        "<div style='background-color: #303E47; padding: 20px; border-radius: 15px; margin-bottom: 20px; "
-        "text-align: center'>";
+        "<div class='settings-card'>";
     content += "<h3>No CAN interfaces configured in the hardware.</h3>";
     content += "</div>";
     content += "<script>function home() { window.location.href = '/'; }</script>";
@@ -114,8 +111,7 @@ String can_replay_processor(void) {
 
   // CAN dump card
   content +=
-      "<div style='background-color: #303E47; padding: 20px; border-radius: 15px; margin-bottom: 20px; text-align: "
-      "center'>";
+      "<div class='settings-card'>";
   // How to use it is the "candump" entry of help.json, behind the button help.js adds.
   content += "<h3 data-h=candump>CAN dump</h3>";
 #ifdef HW_UNIFIED_S3
@@ -126,7 +122,7 @@ String can_replay_processor(void) {
   content += "<button onclick='startDump()'>Start dump</button>";
 #ifdef SDCARD
   if (datalayer.system.info.CAN_SD_logging_active) {
-    content += "<hr style='border: 0; border-top: 1px solid #505E67; margin: 0 0 20px'>";
+    content += "<hr style='border: 0; border-top: 1px solid #2F6391; margin: 14px 0 4px'>";
     content += "<button onclick='exportCANLog()'>Export SD card CAN log</button> ";
     content += "<button onclick='deleteCANLog()'>Delete SD card CAN log</button>";
   }
@@ -134,7 +130,7 @@ String can_replay_processor(void) {
   content += "</div>";
 
   // Start a new block for the CAN messages
-  content += "<div style='background-color: #303E47; padding: 20px; border-radius: 15px'>";
+  content += "<div class='settings-card'>";
   content += "<h3 data-h=canreplay>CAN replay</h3>";
 
   // Ask user to select which CAN interface log should be sent to
@@ -142,7 +138,7 @@ String can_replay_processor(void) {
 
   // Dropdown with choices
   content += "<label for='canInterface'>CAN Interface:</label>";
-  content += "<select id='canInterface' name='canInterface' style='margin: 0 10px'>";
+  content += "<select id='canInterface' name='canInterface'>";
 #ifdef HW_UNIFIED_S3
   // Only the CAN buses the board configuration declared, under the names it
   // gave them. A fixed list would offer buses this board does not have, and a
@@ -191,7 +187,7 @@ String can_replay_processor(void) {
   content += "<button onclick='stopReplay()'>Stop</button> ";
 
   // Status indicator
-  content += "<span id='statusIndicator' style='margin-left:10px; font-weight:bold;'>Stopped</span> ";
+  content += "<span id='statusIndicator' style='display:block; margin-top:12px; font-weight:bold;'>Stopped</span> ";
 
   content += "<h4>Uploaded Log Preview:</h4>";
   content += "<pre id='file-content'></pre>";
@@ -229,7 +225,7 @@ String can_replay_processor(void) {
   content += "    .then(data => {";
   content += "      console.log(data);";
   content += "      document.getElementById('statusIndicator').innerText = 'Running...';";
-  content += "      document.getElementById('statusIndicator').style.color = 'green';";
+  content += "      document.getElementById('statusIndicator').style.color = '#8FE3E0';";
   content += "      if (loop === 0) {";  // If loop is not checked
   content += "        setTimeout(() => {";
   content += "          document.getElementById('statusIndicator').innerText = 'Completed';";
@@ -245,7 +241,7 @@ String can_replay_processor(void) {
   content += "    .then(data => {";
   content += "      console.log(data);";
   content += "      document.getElementById('statusIndicator').innerText = 'Stopped';";
-  content += "      document.getElementById('statusIndicator').style.color = 'red';";
+  content += "      document.getElementById('statusIndicator').style.color = '#FF8A80';";
   content += "    })";
   content += "    .catch(error => console.error('Error:', error));";
   content += "}";
