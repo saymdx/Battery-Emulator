@@ -356,7 +356,7 @@ static void render_main_card(CheckedHtml& content, const BatteryCardView& v, uin
     content += "<div class=v><span>Температура мін / макс</span><b>" + String(v.temperature_min_dC / 10.0f, 1) + " / " +
                String(v.temperature_max_dC / 10.0f, 1) + " °C</b></div>";
   }
-  content += "</div><div class=v><span>Ємність: залишок / повна</span><b>" +
+  content += "</div><div class='v q'><span>Ємність: залишок / повна</span><b>" +
              kwh_text(scaled ? v.reported_remaining_capacity_Wh : v.remaining_capacity_Wh) + " / " +
              kwh_text(scaled ? v.reported_total_capacity_Wh : v.total_capacity_Wh) + " кВт·год</b>";
   if (scaled) {
@@ -711,7 +711,7 @@ static bool render_live(CheckedHtml& content) {
    buttons take their places in the same grid by name: one column on a phone held upright, two when
    it lies on its side. */
 static const char main_page_head[] =
-    INDEX_HTML_NAV_LINK R"html(<style>body{max-width:844px;padding:10px 12px 16px;box-sizing:border-box}
+    INDEX_HTML_NAV_LINK R"html(<style>body{max-width:940px;padding:8px 12px 12px;box-sizing:border-box}
 #pg{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'sup' 'note' 'top' 'act' 'bat' 'st' 'nav' 'inf'}
 #live{display:contents}#live>*{transition:opacity .2s;-webkit-tap-highlight-color:transparent}#live.dim>*{opacity:.5}
 #pg span{color:#B4CDE4;font-size:14px;line-height:17px}#pg i{font-style:normal}#pg .bad,#pg .bad b,#pg .bad span{color:#FF8A80}
@@ -747,9 +747,15 @@ static const char main_page_head[] =
 .nav button{padding:8px 6px}.nav button:first-child,.nav button:last-child:nth-child(even){grid-column:span 2}
 .inf{grid-area:inf;gap:6px;margin:0}#pg .inf>span{font-size:15px;line-height:19px;color:#fff;font-weight:700}
 @media(min-width:700px) and (orientation:landscape){
-#pg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto auto 1fr auto auto;column-gap:10px;grid-template-areas:'sup sup' 'note note' 'top bat' 'act bat' 'st bat' 'nav nav' 'inf inf'}
-.nav{display:flex}.nav button{flex:1 1 auto}.bats{display:flex;flex-direction:column}.bat{flex-grow:1;justify-content:space-between}.two .bat,.two~.st .y{flex-grow:0}
-.inf{flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;text-align:left}}
+#pg{grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto auto auto;column-gap:8px;grid-template-areas:'note note' 'sup bat' 'top bat' 'act bat' 'st bat' 'ps ps' 'nav nav' 'inf inf'}
+.k{border-radius:22px;padding:10px 16px;margin-bottom:8px;gap:5px}.sup{min-height:30px;margin-bottom:6px;font-size:17px}#pg .sup span{font-size:14px}
+.top h1{font-size:28px;line-height:32px;margin:0}.n{padding-top:5px;margin-top:2px}#pg .n span{font-size:14px;line-height:18px}
+.act{gap:6px;margin-bottom:8px}.act button{padding:6px 4px;font-size:14px}#pg .y .r span,.y .r b{font-size:14px;line-height:18px}
+.bats{display:contents}.bat{grid-area:bat;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr);grid-template-areas:'s g' 't g' 'q g' 'c c' 'r r' 'p p';align-content:space-between;gap:6px 18px}
+.s{grid-area:s;gap:10px}.gs{grid-area:g;border-width:0 0 0 1px;padding:0 0 0 14px;gap:14px;align-content:center}.bat .t{grid-area:t;grid-template-columns:auto auto;justify-content:space-around}.q{grid-area:q}.bat .c{grid-area:c;padding-top:6px;flex-flow:row wrap;justify-content:space-between;align-items:center}.bat .m{flex:0 0 100%}.bat>.r{grid-area:r}.bat>p{grid-area:p;padding-top:6px;font-size:15px}
+.h b,.s .v b{font-size:20px;line-height:24px}.s .v{padding-top:0}.v b,.c>b{font-size:16px;line-height:20px}.bat .v span{font-size:13px;line-height:16px}.m{height:44px}.ps{grid-area:ps;gap:0 8px}
+.nav{display:flex;margin-bottom:8px}.nav button{flex:1 1 auto;min-height:40px}
+.inf{flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:3px 14px;margin:0;padding:8px 16px}#pg .inf>span{font-size:12.5px;line-height:16px}}
 @media(prefers-reduced-motion:reduce){#pg *{transition:none!important}}
 </style><div id=pg><div id=note hidden></div><div id=live>)html";
 
@@ -809,7 +815,7 @@ e.innerHTML='<svg viewBox="0 0 160 92"><g fill="none" stroke-width="10"><path d=
 o=e.querySelector('[style]').style;o.transform='rotate('+w+'deg)';e.getBoundingClientRect();o.transition='transform .8s ease';o.transform='rotate('+a+'deg)'}
 q=document.querySelectorAll('.m');
 for(i=0;i<q.length;i++){c=q[i].getAttribute('data-c');if(!c)continue;c=c.split(',').map(Number);a=Math.min.apply(0,c);w=Math.max.apply(0,c);o=Math.max(150,w-a);h='';
-for(j=0;j<c.length;j++)h+='<i'+(w>a&&(c[j]==a||c[j]==w)?' class=x':'')+' style="height:'+Math.round((32+(c[j]-(a+w)/2)*46/o)*10)/10+'px"></i>';q[i].innerHTML=h}}
+for(j=0;j<c.length;j++)h+='<i'+(w>a&&(c[j]==a||c[j]==w)?' class=x':'')+' style="height:'+Math.round((57+(c[j]-(a+w)/2)*82/o)*10)/10+'%"></i>';q[i].innerHTML=h}}
 function state(){var s=g('S'),u=g('utc'),p=g('up');if(u)O=u.getAttribute('data-t')*1000-new Date;if(p)U=new Date-p.getAttribute('data-t')*1000;clk();deco();if(!s)return'';p=s.getAttribute('data-p')=='1';var e=s.getAttribute('data-e')=='1';
 g('P0').hidden=p;g('P1').hidden=!p;g('E0').hidden=e;g('E1').hidden=!e;return s.getAttribute('data-b')}
 function later(ms){clearTimeout(T);T=setTimeout(tick,ms)}
