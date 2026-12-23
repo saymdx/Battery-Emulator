@@ -130,8 +130,7 @@ const day = (date) => date.split("-").reverse().join(".");
 
 function pick() {
   release = firmware.releases[$("version").selectedIndex];
-  $("notes").href = `${firmware.source}/tag/${encodeURIComponent(release.tag)}`;
-  $("old").hidden = $("version").selectedIndex <= newest;
+  $("old").hidden = $("version").selectedIndex === 0;
   $("files").replaceChildren(...Object.entries(release.boards).map(([board, {ota}]) => {
     const item = document.createElement("li");
     item.append(link(`${board}, ${release.tag}`, ota.file));
@@ -141,15 +140,11 @@ function pick() {
   refresh();
 }
 
-// Newest first. The one offered is the newest that is not a test version, if there is any
+// Newest first
 const releases = firmware?.releases ?? [];
-const newest = Math.max(0, releases.findIndex((r) => !r.test));
 if (releases.length) {
-  $("ver").textContent = `Найновіша версія: ${releases[newest].tag} · ${day(releases[newest].date)}`;
-  $("version").append(...releases.map((r, i) => {
-    const mark = r.test ? " · тестова" : i === newest ? " · найновіша" : "";
-    return new Option(`${r.tag} · ${day(r.date)}${mark}`, r.tag, i === newest, i === newest);
-  }));
+  $("ver").textContent = `Найновіша версія: ${releases[0].tag} · ${day(releases[0].date)}`;
+  $("version").append(...releases.map((r, i) => new Option(`${r.tag} · ${day(r.date)}${i ? "" : " · найновіша"}`, r.tag)));
   $("version").addEventListener("change", pick);
   $("versions").hidden = false;
   pick();

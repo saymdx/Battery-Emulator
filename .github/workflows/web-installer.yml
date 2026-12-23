@@ -41,14 +41,13 @@ jobs:
         echo "$SHA256  $RUNNER_TEMP/esptool.tgz" | sha256sum --check
         tar xzf "$RUNNER_TEMP/esptool.tgz" -C "$RUNNER_TEMP"
 
-    # Pre-releases are offered too, marked as test versions
     - name: Put the page together
       env:
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
       run: |
-        gh release list --repo "$REPO" --limit 10 --exclude-drafts \
-          --json tagName,publishedAt,isPrerelease,isDraft > releases.json
+        gh release list --repo "$REPO" --limit 10 --exclude-drafts --exclude-pre-releases \
+          --json tagName,publishedAt > releases.json
         mkdir images
         for tag in $(jq -r '.[].tagName' releases.json); do
           gh release download "$tag" --repo "$REPO" --pattern '*.bin' --dir "images/$tag" || echo "::warning::No firmware in $tag"

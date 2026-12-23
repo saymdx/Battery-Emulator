@@ -3,7 +3,7 @@
   python tools/build_installer.py --esptool <unpacked esptool-js> --out site --source <url of the releases page> \
       [--releases releases.json --images <folder with <tag>/BE_<tag>_<board>.*.bin>]
 
-releases.json is what "gh release list --json tagName,publishedAt,isPrerelease,isDraft" prints. Without
+releases.json is what "gh release list --json tagName,publishedAt" prints. Without
 any release the page says that there is no version yet. GitHub Pages serves the result, see
 .github/workflows/web-installer.yml.
 """
@@ -28,17 +28,16 @@ def add(image, out):
 def collect(releases, images, out):
     """The releases that have all of their files, newest first."""
     found = []
-    for release in sorted(releases, key=lambda r: r["publishedAt"] or "", reverse=True):
+    for release in sorted(releases, key=lambda r: r["publishedAt"], reverse=True):
         tag = release["tagName"]
         files = {b: {k: images / tag / f"BE_{tag}_{b}.{k}.bin" for k in ("factory", "ota")} for b in BOARDS}
         missing = [f.name for kinds in files.values() for f in kinds.values() if not f.is_file()]
-        if release["isDraft"] or missing:
-            print(f"Leaving out {tag}: {'draft' if release['isDraft'] else 'no ' + ', '.join(missing)}")
+        if missing:
+            print(f"Leaving out {tag}: no {', '.join(missing)}")
             continue
         found.append({
             "tag": tag,
             "date": release["publishedAt"][:10],
-            "test": release["isPrerelease"],
             "boards": {b: {k: add(f, out) for k, f in kinds.items()} for b, kinds in files.items()},
         })
     return found
