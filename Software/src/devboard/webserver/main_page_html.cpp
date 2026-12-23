@@ -25,6 +25,7 @@
 #include "../utils/millis64.h"
 #include "../utils/system_clock.h"
 #include "../utils/types.h"
+#include "../utils/version.h"
 #include "../wifi/wifi.h"
 #include "checked_html.h"
 #include "html_escape.h"
@@ -623,7 +624,19 @@ static void append_charger_card(CheckedHtml& content) {
 }
 #endif  // SMALL_FLASH_DEVICE
 
-// The small print at the bottom: which board and firmware this is, and what it talks to
+/* The name without what is plain anyway, to fit next to the version on a narrow phone:
+   "Volvo / Polestar 69/78kWh SPA battery" -> "Volvo / Polestar 69/78", "... Mach-E battery" -> "... Mach-E" */
+static String short_battery_name(const char* full) {
+  String name = full;
+  int end = name.indexOf("kWh SPA");
+  if (end < 0 && name.endsWith(" battery")) {
+    end = name.length() - strlen(" battery");
+  }
+  return end > 0 ? name.substring(0, end) : name;
+}
+
+// The small print at the bottom: which board this is and what it talks to. The version stands next to
+// it and never changes, so it is in main_page_end, along with the card that opens from it.
 static void append_info_card(CheckedHtml& content) {
   content += "<div class=inf><span>";
 #if defined(HW_LILYGO)
@@ -643,7 +656,7 @@ static void append_info_card(CheckedHtml& content) {
   }
   if (battery) {
     content += "<span>";
-    content += datalayer.system.info.battery_protocol;
+    content += short_battery_name(datalayer.system.info.battery_protocol);
     content += battery3 ? " ③" : (battery2 ? " ②" : "");
     content += datalayer.battery.info.chemistry == battery_chemistry_enum::LFP ? " (LFP)" : "";
     content += "</span>";
@@ -666,11 +679,9 @@ static void append_info_card(CheckedHtml& content) {
     content += "</span>";
   }
 #endif  // SMALL_FLASH_DEVICE
-  content += "<span>прошивка " + html_escape(version_number);
   if (datalayer.system.info.CPU_measurement_enabled) {
-    content += ", процесор " + String(datalayer.system.info.CPU_temperature, 1) + " °C";
+    content += "<span>процесор " + String(datalayer.system.info.CPU_temperature, 1) + " °C</span>";
   }
-  content += "</span>";
   append_performance(content);
   content += "</div>";
 }
@@ -755,7 +766,7 @@ static bool render_live(CheckedHtml& content) {
    it lies on its side. */
 static const char main_page_head[] =
     INDEX_HTML_NAV_LINK R"html(<style>body{max-width:940px;padding:8px 12px 12px;box-sizing:border-box}
-#pg{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'sup' 'note' 'top' 'act' 'bat' 'st' 'nav' 'inf'}
+#pg{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'sup' 'note' 'top' 'act' 'bat' 'st' 'nav' 'inf' 'ab'}
 #live{display:contents}#live>*{transition:opacity .2s;-webkit-tap-highlight-color:transparent}#live.dim>*{opacity:.5}
 #pg span{color:var(--k7);font-size:14px;line-height:17px}#pg i{font-style:normal}#pg .bad,#pg .bad b,#pg .bad span{color:var(--k19)}
 .sup{grid-area:sup;min-height:44px;margin-bottom:6px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-size:19px}
@@ -788,11 +799,13 @@ static const char main_page_head[] =
 .r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:left}.r b{text-align:right;font-size:16px}
 .y{background:var(--k3);flex-grow:1;justify-content:center}#pg .y .r span{font-size:16px;line-height:20px;color:#fff}
 .nav{grid-area:nav;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.nav button{flex:1 1 30%}
-.inf{grid-area:inf;text-align:left;padding:4px 140px 4px 6px;align-self:center}#pg .inf>span{font-size:12px;line-height:16px}.inf>span+span:before{content:' · '}
-.th{grid-area:inf;justify-self:end;align-self:center;display:flex}.th button{width:44px;padding:0;background:none!important;display:grid;place-items:center}.th i{width:24px;height:24px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(255,255,255,.35)}.th [aria-pressed=true] i{border:3px solid #fff}
+.inf{grid-area:inf;text-align:left;padding:4px 166px 4px 6px;align-self:center;min-width:0}#pg .inf>span{display:block;font-size:12px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pg .inf>span:first-child{color:#fff;font-weight:700}
+.vb{grid-area:inf;justify-self:end;align-self:center;display:flex;align-items:center;gap:8px;text-align:left;border-radius:14px;padding:8px 10px;background:var(--k1);box-shadow:inset 0 0 0 1px var(--k6)}.vb svg{width:36px;height:21px}#pg .vb span{font-size:11px;line-height:14px}.vb b{display:block;font-size:15px;line-height:18px;color:#fff;white-space:nowrap}
+#ab{grid-area:ab;background:var(--k3);margin-top:8px}.li{display:flex;align-items:center;gap:10px;text-align:left}.li svg,.fl{flex:none;width:18px;height:18px}.li .fl{height:12px;border-radius:2px;background:linear-gradient(#0057B7 50%,#FFD700 50%)}.li:first-child svg{width:44px;height:26px}.li b,.li b+span{display:block}.li b{font-size:18px;line-height:23px}.tp{border-top:1px solid var(--k6);padding-top:4px;align-items:center}#pg .sm{font-size:12px}#ab [data-u='']{display:none}
+.th{display:flex}.th button{width:44px;padding:0;background:none!important;display:grid;place-items:center}.th i{width:24px;height:24px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(255,255,255,.35)}.th [aria-pressed=true] i{border:3px solid #fff}
 .a{border-top:1px solid var(--k6);padding-top:9px;display:flex;flex-direction:column;gap:6px;min-width:0}.a:empty{display:none}.fh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fh b{font-size:21px;line-height:26px;white-space:nowrap}.a svg{display:block;width:100%}.a text{font-size:11px;fill:var(--k7)}.a .z{font-size:13px;font-weight:700;fill:#fff}
 @media(min-width:700px) and (orientation:landscape){
-#pg{grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto auto auto;column-gap:8px;grid-template-areas:'note note' 'sup bat' 'top bat' 'act bat' 'st bat' 'ps ps' 'nav nav' 'inf inf'}
+#pg{grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto auto auto;column-gap:8px;grid-template-areas:'note note' 'sup bat' 'top bat' 'act bat' 'st bat' 'ps ps' 'nav nav' 'inf inf' 'ab ab'}
 .k{border-radius:22px;padding:10px 16px;margin-bottom:8px;gap:5px}.sup{min-height:30px;margin-bottom:6px;font-size:17px}#pg .sup span{font-size:14px}
 .top h1{font-size:28px;line-height:32px;margin:0}.n{padding-top:5px;margin-top:2px}#pg .n span{font-size:14px;line-height:18px}
 .act{gap:6px;margin-bottom:8px}#pg .y .r span,.y .r b{font-size:14px;line-height:18px}
@@ -800,7 +813,7 @@ static const char main_page_head[] =
 .s{grid-area:s;gap:10px}.gs{grid-area:g;border-width:0 0 0 1px;padding:0 0 0 14px;gap:14px;align-content:center}.bat .t{grid-area:t;grid-template-columns:auto auto;justify-content:space-around}.q{grid-area:q}.bat .c{grid-area:c;padding-top:6px;flex-flow:row wrap;justify-content:space-between;align-items:center}.bat .m{flex:0 0 100%}.bat>.r{grid-area:r}.bat>p{grid-area:p;padding-top:6px;font-size:15px}
 .h b,.s .v b{font-size:20px;line-height:24px}.s .v{padding-top:0}.v b,.c>b{font-size:16px;line-height:20px}.bat .v span{font-size:13px;line-height:16px}.m{height:20px}.a{grid-area:a;flex-direction:row;gap:14px;padding-top:6px;align-items:center;justify-content:center}.fh{grid-template-columns:auto;flex:none;width:124px;gap:3px}.fh b{font-size:17px;line-height:21px}.a .ch{flex:1;min-width:0}.ps{grid-area:ps;gap:0 8px}#pg .bat .lim span{font-size:11.5px}.two .bat{align-content:space-evenly;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.two .bat .d{max-width:180px}.two .bat .g>b{font-size:24px;line-height:28px}.pk .gs{border-width:1px 0;padding:6px 0;gap:10px}.pk .t{grid-template-columns:auto auto;justify-content:space-around}
 .ps>:nth-child(3),.ps>:nth-last-child(3),.ps>:nth-child(2):nth-last-child(2){padding:10px 12px}.pk:nth-last-child(n+3) .lim span,.pk:nth-last-child(n+3)~.pk .lim span{font-size:11px!important}.pk .m{height:40px}
-.nav{flex-wrap:nowrap}.nav button{flex:1 1 0}}
+.nav{flex-wrap:nowrap}#ab{width:400px;justify-self:end}.nav button{flex:1 1 0}}
 @media(prefers-reduced-motion:reduce){#pg *{transition:none!important}}
 </style><div id=pg><div id=note hidden></div><div id=live>)html";
 
@@ -844,7 +857,13 @@ static const char main_page_logout_button[] = "<button onclick=\"location='/logo
    Plain ES5, so a browser too old for fetch() still parses it and falls back to reloading. The
    page does without COMMON_JAVASCRIPT: its reboot() would navigate away after a fixed delay. */
 static const char main_page_end[] =
-    R"html(</nav><div class=th role=group aria-label='Колір'><button onclick='theme(0)' aria-label='Синій'><i style='background:#1D5B94'></i></button><button onclick='theme(1)' aria-label='Бірюзовий'><i style='background:#428A9D'></i></button><button onclick='theme(2)' aria-label='Зелений'><i style='background:#5D895A'></i></button></div></div>
+    R"html(</nav><button class=vb aria-expanded=false aria-controls=ab onclick='about(this)'><svg viewBox='0 0 44 26'><rect x=1 y=1 width=38 height=24 rx=5 fill=none stroke=#fff stroke-width=2 /><path d='M40 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2z' fill=#fff /><path d='M3 13V6a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v7z' fill=#0057B7 /><path d='M3 13v7a3 3 0 0 0 3 3h28a3 3 0 0 0 3-3v-7z' fill=#FFD700 /></svg><span><b>)html" BUILD_VERSION_SHORT
+    R"html(</b>UI Lite mod)html" BUILD_VERSION_NOTE R"html(</span></button>
+<div class=k id=ab hidden><div class=li><svg viewBox='0 0 44 26'><rect x=1 y=1 width=38 height=24 rx=5 fill=none stroke=#fff stroke-width=2 /><path d='M40 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2z' fill=#fff /><path d='M3 13V6a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v7z' fill=#0057B7 /><path d='M3 13v7a3 3 0 0 0 3 3h28a3 3 0 0 0 3-3v-7z' fill=#FFD700 /></svg><div><b>Battery Emulator )html" BUILD_VERSION_SHORT
+    R"html(</b><span>UI Lite mod)html" BUILD_VERSION_NOTE
+    R"html(</span></div></div><div class=li><i class=fl></i><span>Українською мовою</span></div><div class=li><svg viewBox='0 0 16 16' fill=#fff><path d='M14.5 1.5c-3 1-6 4-7.5 6.5l1.5 1.5c2.5-1.5 5-5 6-8zM6 9c-2 0-3 1.2-3 2.8 0 1-.6 1.7-1.5 2 2.5 1 6 .4 6-2.6z'/></svg><span>Свій інтерфейс, теми, прогноз батареї</span></div><div class=li><svg viewBox='0 0 16 16' fill=#fff><path d='M14.5 1.5C8 1.5 4 5 3.5 10.5L1.5 14l1 .7L4.7 11.5C10 12 13 9.5 13.5 6H10l4-1.5z'/></svg><span>Лише вибрані батареї та інвертори</span></div><div class='r tp'><span>Колір</span><div class=th role=group aria-label='Колір'><button onclick='theme(0)' aria-label='Синій'><i style='background:#1D5B94'></i></button><button onclick='theme(1)' aria-label='Бірюзовий'><i style='background:#428A9D'></i></button><button onclick='theme(2)' aria-label='Зелений'><i style='background:#5D895A'></i></button></div></div><div class=r><span>Збірка</span><b>)html" BUILD_COMMIT
+    R"html(</b></div><button data-u=')html" BUILD_URL
+    R"html(' onclick='window.open(this.getAttribute("data-u"))'>Файли та код версії</button><span class=sm>На основі Battery Emulator від dalathegreat<br>Ліцензія GPL-3.0</span></div></div>
 <script>var V=)html" GAUGE_POLL_MS R"html(;
 function Events(){location='/events'}
 function g(i){return document.getElementById(i)}
@@ -884,6 +903,7 @@ var E0=0,J=0;
 function now(){if(document.hidden||X||Q||J||F||!window.fetch)return;J=1;setTimeout(function(){J=0},8000);
 fetch('/now',{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(h){J=0;if(Q)return;h.split('\n').forEach(function(l){l=l.split('|');var e=l[2]&&g(l[0]),n=e&&e.querySelector('[style]');
 if(n){A[l[0]]=+l[1];n.style.transform='rotate('+(+l[1])+'deg)';e.nextElementSibling.textContent=l[2]}})},function(){J=0})}
+function about(b){var a=g('ab');a.hidden=!a.hidden;b.setAttribute('aria-expanded',!a.hidden);if(!a.hidden)a.scrollIntoView({block:'nearest'})}
 function mark(k){for(var i=0,b=document.querySelectorAll('.th button');i<b.length;i++)b[i].setAttribute('aria-pressed',i==k)}
 function theme(k){send('/theme?value='+k,function(){var l=document.querySelector('link[href^="/theme.css"]');if(l)l.href='/theme.css?'+k+(+new Date)})}
 function state(){var s=g('S'),u=g('utc'),p=g('up');if(u)O=u.getAttribute('data-t')*1000-new Date;if(p)U=new Date-p.getAttribute('data-t')*1000;clk();deco();if(!s)return'';mark(s.getAttribute('data-k'));p=s.getAttribute('data-p')=='1';var e=s.getAttribute('data-e')=='1';

@@ -5,7 +5,7 @@
 
 /* The colors of the web pages. They are named --k0 to --k20 and every page refers to them by name,
    so a theme is just another set of values, served as /theme.css and linked by every page. Chosen
-   with the three circles on the main page and kept in the settings. */
+   with the three circles on the version card of the main page and kept in the settings. */
 #define THEME_COUNT 3
 
 // The blue one, also part of /nav.css so that a page keeps its colors if /theme.css gets lost

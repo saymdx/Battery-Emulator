@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 
 Import("env")
@@ -47,6 +48,13 @@ try:
 except subprocess.CalledProcessError:
     pass
 
+# Date of the commit, not of the build, so that building it again gives the same image
+date = None
+try:
+    date = git("show", "-s", "--format=%cd", "--date=format:%d.%m.%Y", "HEAD")
+except subprocess.CalledProcessError:
+    pass
+
 branch = None
 try:
     ref = git("rev-parse", "--abbrev-ref", "HEAD")
@@ -60,6 +68,15 @@ github_org = github_repo = None
 if repo_full := os.environ.get("GITHUB_REPOSITORY", "").strip():
     if "/" in repo_full:
         github_org, github_repo = repo_full.split("/", 1)
+
+# A build outside of GitHub Actions: from the address of origin, https or ssh
+if not github_repo:
+    try:
+        match = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", git("config", "--get", "remote.origin.url"))
+        if match:
+            github_org, github_repo = match.groups()
+    except subprocess.CalledProcessError:
+        pass
 
 # PR number (passed explicitly from workflow env)
 github_pr = os.environ.get("GITHUB_PR", "").strip() or None
@@ -80,6 +97,7 @@ new_content = (
     f"{define('GIT_ANCESTOR_TAG', ancestor_tag)}"
     f"{define('GIT_SHA', sha)}"
     f"{define('GIT_SHORT_SHA', short_sha)}"
+    f"{define('GIT_DATE', date)}"
     f"{define('GIT_BRANCH', branch)}"
     f"{define('GITHUB_ORG', github_org)}"
     f"{define('GITHUB_REPO', github_repo)}"
