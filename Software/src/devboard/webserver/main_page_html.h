@@ -6,7 +6,8 @@
 
 class AsyncWebServerRequest;
 
-// The support number at the top of the main page. Editable, and hideable, on the service page
+// The support number at the top of the main page. Empty, so the line is left out until a number is
+// entered on the service page, where it can be hidden too. Keep real numbers out of the code: it is public
 #define SUPPORT_PHONE_DEFAULT ""
 extern std::string support_phone;
 extern bool support_phone_shown;
