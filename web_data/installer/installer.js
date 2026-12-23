@@ -30,8 +30,9 @@ const terminal = {clean() {}, writeLine: log, write: log};
 
 function refresh() {
   let hint = "";
-  if (!navigator.serial) {
-    hint = "Цей браузер не вміє працювати з платою. Відкрийте сторінку в Chrome або Edge на комп’ютері.";
+  // Chrome on Android has the serial API too, but flashing from there does not work
+  if (!navigator.serial || /Android/.test(navigator.userAgent)) {
+    hint = "Звідси встановити не вийде. Відкрийте сторінку в Chrome або Edge на ноутбуці чи комп’ютері.";
   } else if (!release) {
     hint = "Готової версії поки немає.";
   } else if (!picked("board")) {
