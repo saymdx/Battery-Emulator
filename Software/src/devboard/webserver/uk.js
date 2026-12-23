@@ -446,11 +446,11 @@ THERMAL RUNAWAY! POTENTIAL FIRE OR EXPLOSION IMMINENT!|НЕКОНТРОЛЬОВ�
 High amount of corrupted CAN messages detected. Check CAN wire shielding!|Багато пошкоджених повідомлень CAN. Перевірте екранування дротів CAN!
 Multiple CAN TX/RX errors. Check wiring!|Багато помилок CAN. Перевірте дроти!
 Successfully communicating with battery. Battery detected!|Зв’язок з батареєю є. Батарею виявлено!
-Battery not sending messages via CAN for the last 60 seconds. Check wiring!|Батарея 60 секунд не надсилає даних по CAN. Перевірте дроти!
+Battery not sending messages for the last 60 seconds. Check wiring!|Батарея 60 секунд не надсилає даних. Перевірте дроти!
 Successfully communicating with charger. Charger detected!|Зв’язок із зарядним є. Зарядний виявлено!
 Charger not sending messages via CAN for the last 60 seconds. Check wiring!|Зарядний 60 секунд не надсилає даних по CAN. Перевірте дроти!
 Successfully communicating with inverter. Inverter detected!|Зв’язок з інвертором є. Інвертор виявлено!
-Inverter not sending messages via CAN for the last 60 seconds. Check wiring!|Інвертор 60 секунд не надсилає даних по CAN. Перевірте дроти!
+Inverter not sending messages via CAN. Check wiring!|Інвертор не надсилає даних по CAN. Перевірте дроти!
 Contactors sticking/welded. Inspect battery with caution!|Контактори залипли або приварилися. Обережно перевірте батарею!
 Battery decided to open contactors. Inspect battery!|Батарея сама розімкнула контактори. Перевірте батарею!
 Inverter is charging faster than battery is allowing.|Інвертор заряджає швидше, ніж дозволяє батарея.
@@ -458,7 +458,7 @@ Inverter is discharging faster than battery is allowing.|Інвертор роз
 Water leakage inside battery detected. Operation halted. Inspect battery!|У батареї виявлено воду. Роботу зупинено. Перевірте батарею!
 12V battery source below required voltage to safely close contactors. Inspect the supply/battery!|Живлення 12 В замале, щоб безпечно замкнути контактори. Перевірте живлення!
 SOC reported by battery not plausible. Reset BMS!|Батарея показує неправдоподібний SOC. Перезапустіть BMS!
-SOC not sent by BMS. Calibrate BMS via app.|BMS не надсилає SOC. Відкалібруйте BMS у її застосунку.
+SOC not sent by BMS. Check the BMS, some like RJXZS need the SOC calibrated via their app.|BMS не надсилає SOC. Перевірте BMS: деякі, як-от RJXZS, треба калібрувати в їхньому застосунку.
 Important values detected as stale. System might have locked up!|Важливі дані не оновлюються. Можливо, система зависла!
 kWh remaining reported by battery not plausible. Battery needs cycling.|Неправдоподібний залишок кВт·год. Батареї потрібен повний цикл заряду й розряду.
 Balancing has started|Балансування почалося
@@ -489,15 +489,14 @@ Large deviation in State of health between packs. Inspect battery.|Велика 
 State of health critically low. Battery internal resistance too high to continue. Recycle battery.|SOH критично низький, внутрішній опір завеликий. Батарею треба утилізувати.
 Battery interlock loop broken. Check that high voltage / low voltage connectors are seated. Battery will be disabled!|Розірвано коло HVIL. Перевірте, чи щільно сидять роз’єми високої та низької напруги. Батарею буде вимкнено!
 Memory almost full. Inform developers.|Пам’ять плати майже заповнена. Повідомте розробника.
-Battery failed to precharge. Check that capacitor is seated on high voltage output.|Передзаряд не вдався. Перевірте конденсатор на виході високої напруги.
 Contactor watchdog: battery did not report engaged in time, running a recovery pulse (wakeup low/high) to clear the precharge error latch. Data: recovery attempt number.|Батарея вчасно не підтвердила замикання контакторів, плата пробує ще раз. Дані: номер спроби.
 Contactor watchdog gave up: battery still failed to engage after all recovery attempts. Inspect battery/contactors!|Контактори не замкнулися після всіх спроб. Перевірте батарею й контактори!
-Automatic precharge FAILURE. Failed to reach target voltage or BMS timeout. Reboot emulator to retry!|ПОМИЛКА автоматичного передзаряду. Перезавантажте плату, щоб спробувати ще раз!
+Automatic precharge FAILURE. Data: 0 = not completed in time, 1 = BMS reported a fault. Reboot emulator to retry!|ПОМИЛКА автоматичного передзаряду. Дані: 0 = не завершився вчасно, 1 = BMS повідомила про помилку. Перезавантажте плату, щоб спробувати ще раз!
 High voltage cable removed while battery running. Opening contactors!|Під час роботи від’єднано високовольтний кабель. Контактори розмикаються!
 Inverter side opened contactors. Normal operation.|Інвертор розімкнув контактори. Це нормально.
-Configuration trying to use CAN interface not baked into the software. Recompile software!|Вибрано інтерфейс CAN, якого немає в цій прошивці. Змініть інтерфейс у налаштуваннях!
+Equipment stop: current did not stop within 7 seconds, contactors opened under load. Check that the inverter follows a pause!|Аварійна зупинка: струм не зник за 7 секунд, контактори розімкнулися під навантаженням. Перевірте, чи інвертор виконує паузу!
 Too much time spent in error state. Opening contactors, not safe to continue. Check other active ERROR code for reason. Reboot emulator after problem is solved!|Помилка тривала задовго, контактори розмикаються. Причина в іншій події з позначкою ПОМИЛКА. Усуньте її й перезавантажте плату!
-Modbus inverter has not sent any data. Inspect communication wiring!|Інвертор не надсилає даних по Modbus. Перевірте дроти зв’язку!
+Inverter not communicating over Modbus/RS485. Inspect communication wiring!|Немає зв’язку з інвертором по Modbus/RS485. Перевірте дроти зв’язку!
 Successfully communicating with inverter over Modbus/RS485. Inverter detected!|Зв’язок з інвертором по Modbus/RS485 є. Інвертор виявлено!
 Inverter Enable line has not been active for a long time. Check Wiring!|Лінія дозволу від інвертора довго не активна. Перевірте дроти!
 CELL VOLTAGE CRITICALLY LOW! Not possible to continue. Inspect battery!|КРИТИЧНО НИЗЬКА НАПРУГА ЕЛЕМЕНТА! Продовжувати не можна. Перевірте батарею!
@@ -505,13 +504,12 @@ Cell undervoltage. Further discharge not possible. Check balancing of cells|Ни
 Cell overvoltage. Further charging not possible. Check balancing of cells|Висока напруга елемента. Далі заряджати не можна. Перевірте баланс елементів
 CELL VOLTAGE CRITICALLY HIGH! Not possible to continue. Inspect battery!|КРИТИЧНО ВИСОКА НАПРУГА ЕЛЕМЕНТА! Продовжувати не можна. Перевірте батарею!
 Large cell voltage deviation! Check balancing of cells|Велика різниця напруг елементів! Перевірте баланс
-Failed to save user settings. Namespace full?|Не вдалося зберегти налаштування.
-Error in serial function: No data received for some time, see data for minutes|Помилка послідовного зв’язку: давно немає даних. Дані: хвилини
-Error in serial function: No data for a long time!|Помилка послідовного зв’язку: дуже давно немає даних!
+Failed to open the stored user settings. Settings may not be read or saved!|Не вдалося відкрити збережені налаштування. Вони можуть не читатися або не зберігатися!
 OTA update started!|Почалося оновлення прошивки!
 OTA update timed out!|Оновлення прошивки не завершилося вчасно!
 A firmware update did not start up and was rolled back. This board is running the previous firmware; the log line names which version failed.|Нова прошивка не запустилася, плата повернулася до попередньої.
 CAUTION! Emergency low charge recovery started! Make sure battery cells do not overheat!|УВАГА! Почалося аварійне відновлення батареї! Стежте, щоб елементи не перегрівалися!
+Emergency charge recovery aborted, a cell is too low to charge safely. Inspect battery!|Аварійне відновлення перервано: напруга елемента занизька, щоб безпечно заряджати. Перевірте батарею!
 Emergency charge recovery max time reached. Reboot and inspect if battery is able to continue normally|Час аварійного відновлення вийшов. Перезавантажте плату й перевірте, чи батарея працює нормально
 The board was reset unexpectedly, and reason can't be determined|Плата несподівано перезавантажилася, причина невідома
 The board was reset from a power-on event. Normal operation|Плату ввімкнено. Це нормально
@@ -528,14 +526,13 @@ The board was reset due to CPU lockup. Inform developers!|Плата перез�
 The emulator is restarting.|Плата перезавантажується.
 The emulator is trying to pause the battery.|Плата ставить батарею на паузу.
 The emulator is attempting to resume battery operation from pause.|Плата відновлює роботу батареї після паузи.
-Failed to write PID request to battery|Не вдалося надіслати запит до батареї
 Wi-Fi connected.|Wi-Fi підключено.
 Wi-Fi disconnected.|Wi-Fi від’єднано.
-The AP will be disabled after 5 idle minutes. Change default password to keep AP constantly on!|Точка доступу вимкнеться через 5 хвилин без роботи. Щоб вона працювала постійно, змініть її пароль!
+The AP will be disabled 5 minutes after it started, once no device is connected to it. Change default password to keep AP constantly on!|Точка доступу вимкнеться через 5 хвилин після запуску, коли до неї ніхто не підключений. Щоб вона працювала постійно, змініть її пароль!
 Wi-Fi AP disabled due to cybersecurity concern. Change default password to keep AP constantly on! Reboot/Hold BOOT button 5-15 seconds to re-enable AP temporarily.|Точку доступу вимкнено для безпеки. Щоб вона працювала постійно, змініть її пароль! Щоб увімкнути тимчасово, перезавантажте плату або тримайте кнопку BOOT 5-15 секунд.
 MQTT connected.|MQTT підключено.
 MQTT disconnected.|MQTT від’єднано.
-User requested stop, either via equipment stop circuit or webserver Open Contactor button|Зупинку ввімкнено кнопкою аварійної зупинки або кнопкою «Розімкнути контактори»
+User requested stop, via equipment stop circuit, webserver Open Contactor button or MQTT|Зупинку ввімкнено кнопкою аварійної зупинки, кнопкою «Розімкнути контактори» або через MQTT
 BMS reset event completed.|BMS перезапущено.
 BMS reset aborted - contactors were still under load.|Перезапуск BMS скасовано: контактори були під навантаженням.
 BMS reset request completed successfully.|Запит на перезапуск BMS виконано.
@@ -685,6 +682,7 @@ Contactor close blocked. Data bits: 1 = equipment stop, 2 = inverter denied, 4 =
     if ((m = /^(\d+) codes — read (\d+)s ago$/.exec(s))) return 'Кодів: ' + m[1] + ', прочитано ' + m[2] + ' с тому';
     if ((m = /^Loaded (\d+) entries, (\S+) DTCs matched( \(.+\))?\.$/.exec(s))) return 'Описів: ' + m[1] + ', знайдено: ' + m[2] + '.';
     if ((m = /^Multiple batteries are assigned to the same CAN interface(: (.+?)\.)?/.exec(s))) return 'Кілька батарей на одному інтерфейсі CAN' + (m[2] ? ': ' + m[2] : '') + '. Кожній потрібен свій.';
+    if ((m = /^Missing GPIO Assignment: The component '(.*?)' requires a GPIO pin/.exec(s))) return 'Немає контакту GPIO: на цій платі його не призначено для «' + m[1] + '». Перевірте контакти плати в налаштуваннях.';
     // BYD, More Battery Info
     if ((m = /^(.+) \((?:(0x\w+)|state (\w+))\)$/.exec(s)) && D[m[1]]) return D[m[1]] + ' (' + (m[2] || 'стан ' + m[3]) + ')';
     if ((m = /^(SOC: \S+%) \(car dashboard (\S+)\)$/.exec(s))) return m[1] + ' (на панелі авто ' + m[2] + ')';
