@@ -19,14 +19,14 @@
 // uk.js shows the pages in Ukrainian. It is loaded ahead of the body, so the English is replaced
 // before it is painted. Raise UI_VERSION when uk.js or the styles in /nav.css change: browsers keep
 // both for a while, and a new address makes them fetch the new ones right after an update.
-#define UI_VERSION "3"
+#define UI_VERSION "4"
 
-#define INDEX_HTML_HEADER                                                                                                                   \
-  R"rawliteral(<!doctype html><html lang=uk><head><meta charset="utf-8"><title>Battery Emulator</title>)rawliteral" INDEX_HTML_FAVICON_LINK \
-  "<meta content='width=device-width,initial-scale=1' name=viewport>"                                                                       \
-  "<style>html{font-family:Arial,Helvetica,sans-serif;text-align:center;background:var(--k0,#071425);color:#fff;"                           \
-  "}body{max-width:800px;margin:0 auto}h2{font-size:18px}</style>"                                                                          \
-  "<link rel=stylesheet href='/theme.css'>"                                                                                                 \
+#define INDEX_HTML_HEADER                                                                                                                               \
+  R"rawliteral(<!doctype html><html lang=uk><head><meta charset="utf-8"><title>Battery Emulator UI Lite mod</title>)rawliteral" INDEX_HTML_FAVICON_LINK \
+  "<meta content='width=device-width,initial-scale=1' name=viewport>"                                                                                   \
+  "<style>html{font-family:Arial,Helvetica,sans-serif;text-align:center;background:var(--k0,#071425);color:#fff;"                                       \
+  "}body{max-width:800px;margin:0 auto}h2{font-size:18px}</style>"                                                                                      \
+  "<link rel=stylesheet href='/theme.css'>"                                                                                                             \
   "<script src='/uk.js?v=" UI_VERSION "'></script>" INDEX_HTML_LIGHTNING_CSS "</head><body>"
 #define INDEX_HTML_FOOTER R"rawliteral(</body></html>)rawliteral";
 

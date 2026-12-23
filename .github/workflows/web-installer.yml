@@ -1,0 +1,64 @@
+name: 🌐 Web Installer
+
+# Publishes web_data/installer with the firmware of the latest release to GitHub Pages. Needs
+# Settings → Pages → Source: GitHub Actions. A workflow of its own, because Pages by default takes
+# deployments from the default branch only, and a release runs on its tag.
+
+on:
+  workflow_run:
+    workflows: ["Release Assets"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Fetch the flashing library
+      env:
+        VERSION: 0.7.1
+        SHA256: 2fec38259eaeb65aacfac87806625c2da6d2296da59c6dfaee7debba9f63f6b9
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/esptool.tgz" "https://registry.npmjs.org/esptool-js/-/esptool-js-$VERSION.tgz"
+        echo "$SHA256  $RUNNER_TEMP/esptool.tgz" | sha256sum --check
+        tar xzf "$RUNNER_TEMP/esptool.tgz" -C "$RUNNER_TEMP"
+
+    # The latest release that is not marked as a pre-release
+    - name: Put the page together
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+      run: |
+        args=(--esptool "$RUNNER_TEMP/package" --out site --source "https://github.com/$REPO/releases")
+        tag=$(gh release list --repo "$REPO" --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+        if [ -n "$tag" ]; then
+          date=$(gh release view "$tag" --repo "$REPO" --json publishedAt --jq '.publishedAt[:10]')
+          gh release download "$tag" --repo "$REPO" --pattern '*.bin' --dir images
+          args+=(--tag "$tag" --date "$date" --images images)
+        fi
+        python3 tools/build_installer.py "${args[@]}"
+
+    - uses: actions/configure-pages@v6
+    - uses: actions/upload-pages-artifact@v5
+      with:
+        path: site
+    - id: deploy
+      uses: actions/deploy-pages@v5

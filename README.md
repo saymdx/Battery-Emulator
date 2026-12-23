@@ -1,4 +1,4 @@
-# Battery Emulator · UI Lite mod 🇺🇦
+# Battery Emulator UI Lite mod 🇺🇦
 
 Полегшена версія Battery Emulator з українським інтерфейсом для плат LilyGo T-CAN485 і T-2CAN.
 
