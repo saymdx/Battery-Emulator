@@ -23,9 +23,10 @@ a{color:var(--k11)}
 .boards{grid-template-columns:1fr 1fr}
 .opts label{display:flex;gap:12px;align-items:flex-start;background:var(--k8);border:2px solid var(--k6);border-radius:16px;padding:13px 14px;cursor:pointer}
 .opts label:has(:checked){border-color:var(--k9);background:var(--k2)}
-.opts label:focus-within,summary:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.opts label:focus-within,summary:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .opts input,.ok input{flex:none;width:21px;height:21px;margin:2px 0 0;accent-color:var(--k9)}
 .opts small{display:block;color:var(--k7);font-size:15px}
+select{width:100%;font:17px Arial,Helvetica,sans-serif;padding:13px 14px;border:2px solid var(--k6);border-radius:16px;background:var(--k8);color:#fff}
 .ok{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px;cursor:pointer}
 button{font:700 19px Arial,Helvetica,sans-serif;width:100%;padding:16px;border:0;border-radius:14px;background:#1E7F4F;color:#fff;cursor:pointer}
 button:disabled{background:#33495E;color:#B4C3D1;cursor:default}
@@ -68,8 +69,14 @@ footer{color:#9DB6CC;font-size:14px;text-align:center;margin-top:18px}
 </div>
 </section>
 
+<section id="versions" hidden>
+<h2><label for="version">2. Виберіть версію</label></h2>
+<select id="version"></select>
+<p class="note"><span id="old" hidden>Це не найновіша версія. Якщо на платі стоїть новіша, частина налаштувань може не підійти: перевірте їх після встановлення. </span><a id="notes">Що змінилося в цій версії</a></p>
+</section>
+
 <section>
-<h2>2. Що зробити</h2>
+<h2>3. Що зробити</h2>
 <div class="opts">
 <label><input type="radio" name="mode" value="update"><span><b>Оновити</b><small>На платі вже є Battery Emulator. Налаштування залишаться</small></span></label>
 <label><input type="radio" name="mode" value="clean"><span><b>Встановити з нуля</b><small>Для нової плати. Усе, що є на платі, буде стерто разом із налаштуваннями</small></span></label>
@@ -77,7 +84,7 @@ footer{color:#9DB6CC;font-size:14px;text-align:center;margin-top:18px}
 </section>
 
 <section>
-<h2>3. Встановіть</h2>
+<h2>4. Встановіть</h2>
 <label class="ok"><input type="checkbox" id="safe"><span>Плату від’єднано від батареї, інвертора й високої напруги</span></label>
 <button id="go" disabled>Під’єднати плату й встановити</button>
 <p class="note" id="hint"></p>
@@ -106,7 +113,7 @@ footer{color:#9DB6CC;font-size:14px;text-align:center;margin-top:18px}
 </details>
 <details id="ota">
 <summary>Оновлення без кабелю, через сторінку плати</summary>
-<p>Завантажте файл для своєї плати, потім на сторінці плати натисніть «Оновлення прошивки» і виберіть його. Спершу зупиніть інвертор: плата перезавантажиться.</p>
+<p>Завантажте файл вибраної версії для своєї плати, потім на сторінці плати натисніть «Оновлення прошивки» і виберіть його. Спершу зупиніть інвертор: плата перезавантажиться.</p>
 <ul id="files"></ul>
 </details>
 <details>

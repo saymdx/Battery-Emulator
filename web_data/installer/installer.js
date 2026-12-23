@@ -4,6 +4,7 @@ import {flash, UserError} from "./flash.js";
 const $ = (id) => document.getElementById(id);
 const picked = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
 let firmware = null;  // firmware.json, written by tools/build_installer.py
+let release = null;   // the one of firmware.releases that is picked
 let busy = false;
 
 function say(text, kind = "") {
@@ -31,7 +32,7 @@ function refresh() {
   let hint = "";
   if (!navigator.serial) {
     hint = "Цей браузер не вміє працювати з платою. Відкрийте сторінку в Chrome або Edge на комп’ютері.";
-  } else if (!firmware?.tag) {
+  } else if (!release) {
     hint = "Готової версії поки немає.";
   } else if (!picked("board")) {
     hint = "Виберіть плату.";
@@ -42,7 +43,7 @@ function refresh() {
   }
   $("hint").textContent = hint || "Після натискання виберіть плату у віконці браузера.";
   $("go").disabled = busy || hint !== "";
-  document.querySelectorAll("input").forEach((i) => i.disabled = busy);
+  document.querySelectorAll("input,select").forEach((i) => i.disabled = busy);
 }
 
 async function download({file, sha256}) {
@@ -61,7 +62,8 @@ async function download({file, sha256}) {
 async function install() {
   const board = picked("board");
   const mode = picked("mode");
-  if (mode === "clean" && !confirm(`Стерти все на платі ${board}, разом із налаштуваннями, і встановити з нуля?`)) {
+  const {tag, boards} = release;
+  if (mode === "clean" && !confirm(`Стерти все на платі ${board}, разом із налаштуваннями, і встановити ${tag} з нуля?`)) {
     return;
   }
   let port;
@@ -78,7 +80,7 @@ async function install() {
   let writing = false;
   try {
     say("Завантажую прошивку…");
-    const image = await download(firmware.boards[board].factory);
+    const image = await download(boards[board].factory);
     say("З’єднуюся з платою…");
     transport = new Transport(port, false);
     const loader = new ESPLoader({transport, baudrate: 460800, terminal});
@@ -91,7 +93,7 @@ async function install() {
     } catch (e) {
       log("Reset: " + e);  // the firmware is written and verified by now
     }
-    say(`Готово! ${firmware.tag} встановлено й перевірено. Якщо плата не запустилася, від’єднайте USB і під’єднайте знову.`,
+    say(`Готово! ${tag} встановлено й перевірено. Якщо плата не запустилася, від’єднайте USB і під’єднайте знову.`,
         "good");
   } catch (e) {
     log(String(e?.stack || e));
@@ -124,14 +126,33 @@ try {
   log("firmware.json: " + e);
 }
 const link = (text, href) => Object.assign(document.createElement("a"), {textContent: text, href});
-if (firmware?.tag) {
-  $("ver").textContent = `${firmware.tag} · ${firmware.date.split("-").reverse().join(".")}`;
-  for (const [board, {ota}] of Object.entries(firmware.boards)) {
+const day = (date) => date.split("-").reverse().join(".");
+
+function pick() {
+  release = firmware.releases[$("version").selectedIndex];
+  $("notes").href = `${firmware.source}/tag/${encodeURIComponent(release.tag)}`;
+  $("old").hidden = $("version").selectedIndex <= newest;
+  $("files").replaceChildren(...Object.entries(release.boards).map(([board, {ota}]) => {
     const item = document.createElement("li");
-    item.append(link(board, ota.file));
+    item.append(link(`${board}, ${release.tag}`, ota.file));
     item.firstChild.download = "";
-    $("files").append(item);
-  }
+    return item;
+  }));
+  refresh();
+}
+
+// Newest first. The one offered is the newest that is not a test version, if there is any
+const releases = firmware?.releases ?? [];
+const newest = Math.max(0, releases.findIndex((r) => !r.test));
+if (releases.length) {
+  $("ver").textContent = `Найновіша версія: ${releases[newest].tag} · ${day(releases[newest].date)}`;
+  $("version").append(...releases.map((r, i) => {
+    const mark = r.test ? " · тестова" : i === newest ? " · найновіша" : "";
+    return new Option(`${r.tag} · ${day(r.date)}${mark}`, r.tag, i === newest, i === newest);
+  }));
+  $("version").addEventListener("change", pick);
+  $("versions").hidden = false;
+  pick();
 } else {
   $("ver").textContent = "Перша версія ще готується";
   $("ota").hidden = true;

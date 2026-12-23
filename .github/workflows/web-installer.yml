@@ -1,6 +1,6 @@
 name: 🌐 Web Installer
 
-# Publishes web_data/installer with the firmware of the latest release to GitHub Pages. Needs
+# Publishes web_data/installer with the firmware of the last ten releases to GitHub Pages. Needs
 # Settings → Pages → Source: GitHub Actions. A workflow of its own, because Pages by default takes
 # deployments from the default branch only, and a release runs on its tag.
 
@@ -41,20 +41,20 @@ jobs:
         echo "$SHA256  $RUNNER_TEMP/esptool.tgz" | sha256sum --check
         tar xzf "$RUNNER_TEMP/esptool.tgz" -C "$RUNNER_TEMP"
 
-    # The latest release that is not marked as a pre-release
+    # Pre-releases are offered too, marked as test versions
     - name: Put the page together
       env:
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
       run: |
-        args=(--esptool "$RUNNER_TEMP/package" --out site --source "https://github.com/$REPO/releases")
-        tag=$(gh release list --repo "$REPO" --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
-        if [ -n "$tag" ]; then
-          date=$(gh release view "$tag" --repo "$REPO" --json publishedAt --jq '.publishedAt[:10]')
-          gh release download "$tag" --repo "$REPO" --pattern '*.bin' --dir images
-          args+=(--tag "$tag" --date "$date" --images images)
-        fi
-        python3 tools/build_installer.py "${args[@]}"
+        gh release list --repo "$REPO" --limit 10 --exclude-drafts \
+          --json tagName,publishedAt,isPrerelease,isDraft > releases.json
+        mkdir images
+        for tag in $(jq -r '.[].tagName' releases.json); do
+          gh release download "$tag" --repo "$REPO" --pattern '*.bin' --dir "images/$tag" || echo "::warning::No firmware in $tag"
+        done
+        python3 tools/build_installer.py --esptool "$RUNNER_TEMP/package" --out site \
+          --source "https://github.com/$REPO/releases" --releases releases.json --images images
 
     - uses: actions/configure-pages@v6
     - uses: actions/upload-pages-artifact@v5
