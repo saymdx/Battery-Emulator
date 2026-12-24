@@ -19,11 +19,13 @@ button,.btn{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(-
 button.main{background:#1d5fc4;border-color:#1d5fc4;color:#fff}button:disabled{opacity:.5}
 .found{padding:8px 0;border-top:1px solid var(--line)}summary{cursor:pointer;padding:10px 0}
 .wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 6px;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--soft);font-weight:400}th:first-child,td:first-child{text-align:left}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;margin:6px 0}.check input{width:22px;height:22px;flex:none}
 .setup{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}.setup .row+.row{margin-top:8px}.setup button{min-width:44px;justify-content:center}.setup b{min-width:28px;text-align:center}
 #sys{text-align:center}</style></head><body><h1>Балансири JK по Bluetooth</h1>
 <div id="lost" class="warn" hidden>Немає зв'язку з платою. Перевірте, чи телефон під'єднаний до Wi-Fi «JK-Reader».</div>
 <div id="total"></div><div id="devices"></div>
 <div class="card"><div class="row"><h2>Пошук</h2><button class="main" id="scan">Шукати балансири</button></div>
+<label class="check"><input type="checkbox" id="names" checked> Давати назви JK-01, JK-02… за порядком під'єднання</label>
 <div id="hint" class="soft"></div><div id="found"></div><details id="othersBox"><summary>Інші пристрої Bluetooth поруч</summary><div id="others"></div></details></div>
 <div class="card row"><a class="btn" href="/api/raw">Зберегти сирі дані</a><button id="reset">Обнулити лічильники</button></div><div id="sys" class="soft"></div>
 <script>
@@ -74,6 +76,8 @@ function setup(d){
   minus.setAttribute('aria-label','Менше комірок');plus.setAttribute('aria-label','Більше комірок');
   minus.onclick=()=>change(-1);plus.onclick=()=>change(1);save.onclick=()=>{send('cells',n);delete draft[d.addr]};
   minus.disabled=plus.disabled=busy||d.set.on;save.disabled=busy||d.set.on||n===d.set.cells;
+  const own='JK-'+String(d.i+1).padStart(2,'0');
+  if(d.name!==own){const r=el('div','row'),nm=el('button','','Назвати '+own);nm.disabled=busy;nm.onclick=()=>send('name',1);r.append(el('span','','Назва '+d.name),nm);b.append(r)}
   step.append(minus,el('b','',n),plus,save);r2.append(step);b.append(r1,r2);
   if(d.set.on)b.append(el('div','soft','Щоб змінити кількість комірок, спершу вимкніть балансування.'));
   if(seen&&seen!==d.set.cells)b.append(el('div','warn','Балансир бачить '+seen+' комірок, а налаштовано '+d.set.cells+'.'));
@@ -91,7 +95,7 @@ function total(list){
     const r=row('td',[(d.i+1)+'. '+d.name,f?num(x.reduce((a,b)=>a+b,0),1):'—',f?num(lo,3):'—',f?num(hi,3):'—',f?num((hi-lo)*1000,0):'—',d.set?(d.set.on?'увімк':'вимк'):'—',d.drops,num(d.maxInterval/1000,1),d.connected?d.rssi:'немає']);if(!f)r.className='warn';t.append(r)});
   w.append(t);c.append(w);return[c]}
 function foundRow(f,s){const r=el('div','found row'),t=el('div');t.append(el('div','',f.name||'(без назви)'),el('div','soft',f.addr+' · '+f.rssi+' дБм'));
-  const b=el('button','','Під\'єднати');b.disabled=s.devices.length>=s.max;b.onclick=()=>post('/api/add?addr='+encodeURIComponent(f.addr));r.append(t,b);return r}
+  const b=el('button','','Під\'єднати');b.disabled=s.devices.length>=s.max;b.onclick=()=>post('/api/add?addr='+encodeURIComponent(f.addr)+'&name='+($('names').checked?1:0));r.append(t,b);return r}
 // Redrawing under a finger would lose the tap
 let last=null,held=false;
 addEventListener('pointerdown',()=>{held=true});

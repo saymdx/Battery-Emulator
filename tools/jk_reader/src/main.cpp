@@ -1,5 +1,6 @@
 // Reads up to eight JK (Jikong) active balancers over Bluetooth and shows them on a web page.
-// It writes two settings, only when asked to on the page: balancing on or off, and the number of cells.
+// It writes two settings, only when asked to on the page: balancing on or off,
+// the number of cells, and its name.
 
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -23,6 +24,7 @@ static const uint32_t SCAN_MS = 15000;
 
 static const uint8_t REG_CELL_COUNT = 0x1C;
 static const uint8_t REG_BALANCING = 0x1F;
+static const uint8_t REG_NAME = 0x9B;
 
 enum class WriteState : uint8_t { None, Wanted, Accepted, Refused };
 
@@ -55,7 +57,9 @@ struct Device {
   uint32_t connected_ms;
   uint32_t last_data_ms;
   uint32_t last_cells_ms;
-  uint32_t settings_count;   // How many times its settings came in
+  uint32_t info_count;       // How many times its name and version came in
+  uint32_t settings_count;   // The same for its settings
+  bool name_wanted;          // Give it a name as soon as it answers
   uint32_t interval_ms;      // Between the last two sets of cell voltages
   uint32_t max_interval_ms;  // The longest one since the page was reset, lost connections included
   uint32_t frames;
@@ -218,6 +222,7 @@ static void handle_frame(Device& d, uint32_t now) {  // With the lock held
 
   if (raw_index == 0) {
     jkParseInfo(f, d.info);
+    d.info_count++;
     return;
   }
   if (raw_index == 1) {
@@ -258,7 +263,22 @@ static bool can_write(const Device& d) {
          (d.layout == JkProto::JK02_24S || d.layout == JkProto::JK02_32S) && jkIsBalancerModel(d.info.model) == 1;
 }
 
-// Writes the setting, then reads the settings back: a balancer silently ignores what it doesn't accept
+// The name of the device in this place: JK-01, JK-02...
+static void place_name(int index, char* out, size_t size) {
+  snprintf(out, size, "JK-%02d", index + 1);
+}
+
+static bool took_over(int index, uint8_t reg, uint32_t value) {  // With the lock held
+  const Device& d = devices[index];
+  if (reg == REG_NAME) {
+    char name[14];
+    place_name(index, name, sizeof(name));
+    return strcmp(d.info.name, name) == 0;
+  }
+  return (reg == REG_CELL_COUNT ? (uint32_t)d.settings.cellCount : (uint32_t)d.settings.balanceEnabled) == value;
+}
+
+// Writes the setting, then reads it back: a balancer silently ignores what it doesn't accept
 static void write_setting(int index) {
   Device& d = devices[index];
   uint8_t reg;
@@ -269,23 +289,29 @@ static void write_setting(int index) {
     value = d.write_value;
   }
   uint8_t request[20];
-  const size_t size = jkBuildWrite(reg, value, request);
+  if (reg == REG_NAME) {
+    char name[14];
+    place_name(index, name, sizeof(name));
+    jkBuildRename(name, request);
+  } else {
+    jkBuildWrite(reg, value, request);
+  }
+  const uint32_t& answers = reg == REG_NAME ? d.info_count : d.settings_count;
   bool accepted = false;
-  if (d.characteristic && d.characteristic->writeValue(request, size, false)) {
+  if (d.characteristic && d.characteristic->writeValue(request, sizeof(request), false)) {
     for (int attempt = 0; attempt < 3 && !accepted && d.client->isConnected(); attempt++) {
       vTaskDelay(pdMS_TO_TICKS(500));
       uint32_t before;
       {
         Lock lock;
-        before = d.settings_count;
+        before = answers;
       }
-      ask(d, JK_CMD_CELL_INFO);
-      for (int wait = 0; wait < 20 && !accepted; wait++) {
+      ask(d, reg == REG_NAME ? JK_CMD_DEVICE_INFO : JK_CMD_CELL_INFO);
+      for (int wait = 0; wait < 20; wait++) {
         vTaskDelay(pdMS_TO_TICKS(100));
         Lock lock;
-        if (d.settings_count != before) {
-          accepted = reg == REG_CELL_COUNT ? (uint32_t)d.settings.cellCount == value
-                                           : (uint32_t)d.settings.balanceEnabled == value;
+        if (answers != before) {
+          accepted = took_over(index, reg, value);
           break;
         }
       }
@@ -294,6 +320,26 @@ static void write_setting(int index) {
   Serial.printf("[%d] setting 0x%02X = %u: %s\n", index + 1, reg, (unsigned)value, accepted ? "accepted" : "refused");
   Lock lock;
   d.write_state = accepted ? WriteState::Accepted : WriteState::Refused;
+}
+
+// Keeps the name in the list the same as in the device, and gives a new device its name
+static void follow_name(int index) {
+  Device& d = devices[index];
+  Lock lock;
+  if (!d.info.valid) {
+    return;
+  }
+  if (d.info.name[0] && strcmp(d.name, d.info.name) != 0) {
+    strlcpy(d.name, d.info.name, sizeof(d.name));
+    save_devices();
+  }
+  if (d.name_wanted && can_write(d) && d.write_state != WriteState::Wanted) {
+    d.name_wanted = false;
+    if (!took_over(index, REG_NAME, 0)) {
+      d.write_reg = REG_NAME;
+      d.write_state = WriteState::Wanted;
+    }
+  }
 }
 
 static bool connect_device(int index) {
@@ -412,6 +458,7 @@ static void run_device(int index) {
     return;
   }
 
+  follow_name(index);
   if (d.write_state == WriteState::Wanted) {
     write_setting(index);
     return;
@@ -569,7 +616,7 @@ static void send_state() {
 }
 
 // Returns the HTTP status. The answer goes out without the lock: a slow phone must not hold up Bluetooth.
-static int take_device(const String& wanted) {
+static int take_device(const String& wanted, bool give_name) {
   Lock lock;
   const Found* entry = nullptr;
   for (int i = 0; i < found_count; i++) {
@@ -593,7 +640,15 @@ static int take_device(const String& wanted) {
   if (!free_place) {
     return 409;
   }
+  for (int i = 0; i < MAX_DEVICES; i++) {  // One that already has the name of a free place gets that place
+    char name[14];
+    place_name(i, name, sizeof(name));
+    if (!devices[i].used && strcmp(entry->name, name) == 0) {
+      free_place = &devices[i];
+    }
+  }
   clear_device(*free_place);
+  free_place->name_wanted = give_name;
   memcpy(free_place->addr, entry->addr, 6);
   free_place->addr_type = entry->addr_type;
   strlcpy(free_place->name, entry->name[0] ? entry->name : wanted.c_str(), sizeof(free_place->name));
@@ -604,7 +659,7 @@ static int take_device(const String& wanted) {
 }
 
 static void add_device() {
-  const int status = take_device(server.arg("addr"));
+  const int status = take_device(server.arg("addr"), server.arg("name") == "1");
   if (status == 200) {
     scan_stop_wanted = true;  // It connects only when the search is over
   }
@@ -639,6 +694,8 @@ static int want_setting(int index, const String& addr, const String& what, int v
   }
   if (what == "balancing" && (value == 0 || value == 1)) {
     d.write_reg = REG_BALANCING;
+  } else if (what == "name") {
+    d.write_reg = REG_NAME;
   } else if (what == "cells" && value >= 2 && value <= 24) {
     if (d.settings.balanceEnabled) {
       return 409;  // Not while it moves energy between the cells it knows

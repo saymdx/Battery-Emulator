@@ -131,6 +131,8 @@ class JkAssembler {
 size_t jkBuildCommand(uint8_t cmd, uint8_t out[20]);
 // Writes a 32-bit setting of the JK02 layouts. The device doesn't answer: ask for its settings to see the result.
 size_t jkBuildWrite(uint8_t reg, uint32_t value, uint8_t out[20]);
+// The name it shows over Bluetooth: ASCII, up to 13 characters. Returns 0 for any other.
+size_t jkBuildRename(const char* name, uint8_t out[20]);
 // Layout of a cell info frame. hwMajor from the info frame (0 if unknown).
 // sure: the values themselves show the layout, it isn't only guessed from hwMajor.
 JkProto jkDetect(const uint8_t* frame, int hwMajor, bool& sure);

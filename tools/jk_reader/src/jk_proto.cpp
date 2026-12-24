@@ -123,6 +123,20 @@ size_t jkBuildWrite(uint8_t reg, uint32_t value, uint8_t out[20]) {
   return request(reg, 4, value, out);
 }
 
+size_t jkBuildRename(const char* name, uint8_t out[20]) {
+  const size_t n = strlen(name);
+  if (n == 0 || n > 13)
+    return 0;
+  for (size_t i = 0; i < n; i++) {
+    if (name[i] < 0x20 || name[i] > 0x7E)
+      return 0;
+  }
+  request(0x9B, static_cast<uint8_t>(n), 0, out);
+  memcpy(out + 6, name, n);
+  out[19] = sum(out, 19);
+  return 20;
+}
+
 // --- Device info (same in every layout)
 
 void jkParseInfo(const uint8_t* b, JkInfo& out) {
