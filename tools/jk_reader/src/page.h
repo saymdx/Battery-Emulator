@@ -1,0 +1,78 @@
+#pragma once
+#include <Arduino.h>
+
+static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Балансири JK</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--text:#16181d;--soft:#5b6270;--line:#d9dce2;--low:#1d5fc4;--high:#b3480b;--bad:#b3261e;--ok:#1a7a3d;--bar:#c9d3e3}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--text:#eceef2;--soft:#a3abba;--line:#353a44;--low:#82b1ff;--high:#ffab73;--bad:#ff8a80;--ok:#7bd99a;--bar:#3c4658}}
+*{box-sizing:border-box}body{margin:0 auto;padding:14px;max-width:760px;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:21px;margin:4px 0 12px}h2{font-size:18px;margin:0;overflow-wrap:anywhere}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.soft{color:var(--soft);font-size:14px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.big b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:10px 0}
+.cell{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-variant-numeric:tabular-nums}.cell span{color:var(--soft);font-size:13px;display:block}
+.low{border-color:var(--low)}.low b{color:var(--low)}.high{border-color:var(--high)}.high b{color:var(--high)}
+.stale .cells,.stale .big{opacity:.45}.warn{color:var(--bad);margin:8px 0}.ok{color:var(--ok)}
+button,.btn{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.main{background:#1d5fc4;border-color:#1d5fc4;color:#fff}button:disabled{opacity:.5}
+.found{padding:8px 0;border-top:1px solid var(--line)}summary{cursor:pointer;padding:10px 0}
+</style></head><body><h1>Балансири JK по Bluetooth</h1>
+<div id="lost" class="warn" hidden>Немає зв'язку з платою. Перевірте, чи телефон під'єднаний до Wi-Fi «JK-Reader».</div>
+<div id="total"></div><div id="devices"></div>
+<div class="card"><div class="row"><h2>Пошук</h2><button class="main" id="scan">Шукати балансири</button></div>
+<div id="hint" class="soft"></div><div id="found"></div><details id="othersBox"><summary>Інші пристрої Bluetooth поруч</summary><div id="others"></div></details></div>
+<div class="card row"><a class="btn" href="/api/raw">Зберегти сирі дані</a><button id="reset">Обнулити лічильники</button></div>
+<script>
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+const num=(v,d)=>v==null?'—':v.toFixed(d).replace('.',',');
+const post=url=>fetch(url,{method:'POST'}).then(load).catch(()=>{});
+const STALE=5000;
+function big(items){const b=el('div','big');for(const [k,v] of items){const d=el('div');d.append(el('span','soft',k),el('b','',v));b.append(d)}return b}
+function edges(v){let lo=-1,hi=-1;v.forEach((x,i)=>{if(x>0){if(lo<0||x<v[lo])lo=i;if(hi<0||x>v[hi])hi=i}});return [lo,hi]}
+const fresh=d=>d.connected&&d.v&&d.v.length&&d.age<STALE;
+function device(d){
+  const c=el('div','card'+(d.v&&!fresh(d)?' stale':''));
+  const head=el('div','row'),title=el('div');title.append(el('h2','',(d.i+1)+'. '+(d.model||d.name)));
+  title.append(el('div','soft',d.addr+(d.hw?' · плата '+d.hw+', прошивка '+d.sw:'')));
+  const rm=el('button','','Прибрати');rm.onclick=()=>{if(confirm('Прибрати цей балансир зі списку?'))post('/api/remove?i='+d.i)};
+  head.append(title,rm);c.append(head);
+  if(!d.connected)c.append(el('div','warn','Немає зв\'язку, пробую під\'єднатися. Закрийте застосунок JK на телефоні: балансир тримає лише одне з\'єднання.'));
+  else if(!d.v)c.append(el('div','soft','Під\'єднано, чекаю на дані…'));
+  else if(d.age>=STALE)c.append(el('div','warn','Дані застаріли: останні були '+Math.round(d.age/1000)+' с тому.'));
+  if(d.v&&!d.sure)c.append(el('div','warn','Формат даних не розпізнано впевнено, напруги можуть бути хибні. Збережіть сирі дані кнопкою внизу.'));
+  if(d.v&&d.v.length){
+    const [lo,hi]=edges(d.v),sum=d.v.reduce((a,b)=>a+b,0);
+    const state=d.balancing?'іде':'не йде';
+    const items=[['Напруга групи',num(sum,2)+' В'],['Комірок',d.v.filter(x=>x>0).length],['Розбаланс',lo<0?'—':num((d.v[hi]-d.v[lo])*1000,0)+' мВ'],['Балансування',state+(d.balancing?', '+num(Math.abs(d.balanceA),2)+' А':'')]];
+    if(d.t&&d.t[0]!=null)items.push(['Температура плати',num(d.t[0],1)+' °C']);
+    if(d.t)[1,2].forEach(i=>{if(d.t[i]!=null)items.push(['Датчик '+i,num(d.t[i],1)+' °C'])});
+    c.append(big(items));
+    const g=el('div','cells');d.v.forEach((v,i)=>{const e=el('div','cell'+(i===lo&&lo!==hi?' low':i===hi&&lo!==hi?' high':''));
+      e.append(el('span','',(i+1)+(i===lo&&lo!==hi?' найнижча':i===hi&&lo!==hi?' найвища':'')),el('b','',num(v,3)));e.title='Опір дроту '+num(d.r[i],3)+' Ом';g.append(e)});c.append(g);
+  }else if(d.v)c.append(el('div','warn','Балансир не бачить комірок.'));
+  if(d.set)c.append(el('div','soft','Налаштовано в балансирі: '+d.set.cells+' комірок, старт від '+num(d.set.trigger*1000,0)+' мВ, до '+num(d.set.max,1)+' А, балансування '+(d.set.on?'увімкнено':'вимкнено')));
+  c.append(el('div','soft','Зв\'язок: '+(d.connected?'сигнал '+d.rssi+' дБм, ':'')+'оновлення '+num(d.interval/1000,1)+' с, найдовша пауза '+num(d.maxInterval/1000,1)+' с, отримано '+d.frames+', пошкоджено '+d.bad+', обривів '+d.drops));
+  return c}
+function total(list){
+  if(list.length<2)return[];
+  const ok=list.filter(fresh),c=el('div','card');c.append(el('h2','','Усі групи разом'));
+  if(ok.length<list.length)c.append(el('div','warn','Свіжі дані є від '+ok.length+' із '+list.length+' груп.'));
+  const v=ok.flatMap(d=>d.v).filter(x=>x>0);
+  if(v.length){const lo=Math.min(...v),hi=Math.max(...v);c.append(big([['Напруга',num(v.reduce((a,b)=>a+b,0),1)+' В'],['Комірок',v.length],['Найнижча',num(lo,3)+' В'],['Найвища',num(hi,3)+' В'],['Розбаланс',num((hi-lo)*1000,0)+' мВ']]))}
+  return[c]}
+function foundRow(f,s){const r=el('div','found row'),t=el('div');t.append(el('div','',f.name||'(без назви)'),el('div','soft',f.addr+' · '+f.rssi+' дБм'));
+  const b=el('button','','Під\'єднати');b.disabled=s.devices.length>=s.max;b.onclick=()=>post('/api/add?addr='+encodeURIComponent(f.addr));r.append(t,b);return r}
+function show(s){
+  $('total').replaceChildren(...total(s.devices));$('devices').replaceChildren(...s.devices.map(device));
+  const have=new Set(s.devices.map(d=>d.addr)),list=s.found.filter(f=>!have.has(f.addr)).sort((a,b)=>b.rssi-a.rssi),jk=list.filter(f=>f.jk),rest=list.filter(f=>!f.jk);
+  $('found').replaceChildren(...jk.map(f=>foundRow(f,s)));$('others').replaceChildren(...rest.map(f=>foundRow(f,s)));$('othersBox').hidden=!rest.length;
+  $('scan').disabled=s.scanning;$('scan').textContent=s.scanning?'Шукаю…':'Шукати балансири';
+  $('hint').textContent=s.devices.length>=s.max?'Під\'єднано найбільшу кількість: '+s.max+'.':jk.length?'':s.scanning?'Це триває 15 секунд.':'Балансирів не видно. Живлення є? Застосунок JK на телефоні закрито?'}
+let busy=false;
+function load(){if(busy)return;busy=true;return fetch('/api/state',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).then(s=>{$('lost').hidden=true;show(s)}).catch(()=>{$('lost').hidden=false}).finally(()=>{busy=false})}
+$('scan').onclick=()=>post('/api/scan');$('reset').onclick=()=>post('/api/reset');
+load();setInterval(load,1500);
+</script></body></html>)HTML";
