@@ -1650,3 +1650,67 @@ TEST_F(TeslaBatteryTest, ModelSXKeepsItsLimitsWithTheDefaultChassis) {
   EXPECT_EQ(datalayer.battery.info.max_design_voltage_dV, 4600);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_mV, 4250);
 }
+
+// ---- 0x352 without mux: every full energy, whatever its two lowest bits ----
+
+namespace {
+// The real frame of the 72.1 kWh pack above, with another full energy (0.1 kWh)
+CAN_frame NoMuxEnergy(uint16_t full_x10) {
+  return FrameWith(0x352,
+                   {(uint8_t)(full_x10 & 0xFF), (uint8_t)(0x20 | (full_x10 >> 8)), 0x46, 0x30, 0x82, 0x01, 0x00, 0x1E});
+}
+}  // namespace
+
+TEST_F(TeslaBatteryTest, NoMuxEnergyIsReadWhateverItsLowestBits) {
+  for (uint16_t full = 720; full <= 723; full++) {
+    TeslaBattery pack;
+    pack.setup();
+    pack.handle_incoming_can_frame(Frame292(750));
+    pack.handle_incoming_can_frame(NoMuxEnergy(full));
+    pack.update_values();
+    EXPECT_FALSE(datalayer_extended.tesla.BMS352_mux) << full;
+    EXPECT_TRUE(datalayer_extended.tesla.soh_estimate_known) << full;
+    EXPECT_EQ(datalayer.battery.status.soh_pptt, full * 10000 / 750) << full;
+    EXPECT_EQ(datalayer.battery.info.total_capacity_Wh, full * 100u) << full;
+    EXPECT_EQ(datalayer.battery.status.remaining_capacity_Wh, 19600u) << full;
+  }
+
+  // The value moves over all four during use, after frames of zeros at the start, which look like mux 0
+  TeslaBattery pack;
+  pack.setup();
+  pack.handle_incoming_can_frame(Frame292(750));
+  pack.handle_incoming_can_frame(FrameWith(0x352, {0}));
+  for (uint16_t full = 723; full >= 716; full--) {
+    for (int second = 0; second < 40; second++) {
+      pack.handle_incoming_can_frame(NoMuxEnergy(full));
+      pack.update_values();
+    }
+    EXPECT_EQ(datalayer.battery.status.soh_pptt, full * 10000 / 750) << full;
+  }
+}
+
+TEST_F(TeslaBatteryTest, NoMuxEnergyRecoversFromAWrongMux) {
+  pack_->handle_incoming_can_frame(Frame292(750));
+  pack_->handle_incoming_can_frame(FrameWith(0x352, {0x00}));
+  pack_->handle_incoming_can_frame(FrameWith(0x352, {0x01}));
+  pack_->update_values();
+  EXPECT_TRUE(datalayer_extended.tesla.BMS352_mux);
+  for (int i = 0; i < 12; i++) {
+    pack_->handle_incoming_can_frame(NoMuxEnergy(721));
+  }
+  pack_->update_values();
+  EXPECT_FALSE(datalayer_extended.tesla.BMS352_mux);
+  EXPECT_EQ(datalayer.battery.status.soh_pptt, 721 * 10000 / 750);
+}
+
+// The three pages of a later BMS, page 2 as seen on a pack. It must never be taken for the frame without mux.
+TEST_F(TeslaBatteryTest, MuxEnergyStaysMux) {
+  pack_->handle_incoming_can_frame(Frame392Mux1(750));
+  for (int i = 0; i < 100; i++) {
+    FeedNominalFullPackEnergy(*pack_, 3600);  // 72.0 kWh
+    pack_->handle_incoming_can_frame(FrameWith(0x352, {0x02, 0x26, 0x02, 0x20, 0x02, 0x80, 0x00, 0x00}));
+    pack_->update_values();
+    ASSERT_TRUE(datalayer_extended.tesla.BMS352_mux);
+    ASSERT_EQ(datalayer.battery.status.soh_pptt, 9600);
+  }
+}

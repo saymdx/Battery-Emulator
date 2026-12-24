@@ -647,7 +647,13 @@ class TeslaBattery : public CanBattery {
   uint32_t battery_total_discharge = 0;
   uint32_t battery_total_charge = 0;
   //0x352: 850 BMS_energyStatus
-  bool BMS352_mux = false;                            // variable to store when 0x352 mux is present
+  bool BMS352_mux = false;  // variable to store when 0x352 mux is present
+  // Whether a 0x352 frame is the one without mux of the BMS before 2021. Bits 0 and 1 are the mux in the later frame and
+  // the lowest bits of the full energy in this one, so alone they don't tell: 72.1 kWh (721) reads as mux 1.
+  bool energy_status_without_mux(const uint8_t* data);
+  static constexpr uint8_t EnergyStatusNoMuxFrames = 10;  // in a row, to give up a mux seen before
+  uint16_t energy_status_last_full = 0;                   // the first 11 bits of the last frame, 0 = no frame yet
+  uint8_t energy_status_no_mux_count = 0;
   uint16_t battery_energy_buffer = 0;                 // kWh
   uint16_t battery_energy_buffer_m1 = 0;              // kWh
   uint16_t battery_energy_to_charge_complete = 0;     // kWh

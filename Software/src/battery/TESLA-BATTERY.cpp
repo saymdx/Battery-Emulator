@@ -1278,6 +1278,23 @@ static void tesla_decode_cac_frame(const CAN_frame& rx_frame, DATALAYER_INFO_TES
   }
 }
 
+bool TeslaBattery::energy_status_without_mux(const uint8_t* data) {
+  const uint16_t full = tesla_le_bits(data, 0, 11);  // 0.1 kWh. In a frame with mux it is 0 or 1: nothing but the mux
+  const uint16_t remaining = tesla_le_bits(data, 11, 11);
+  const uint16_t last = energy_status_last_full;
+  energy_status_last_full = full;
+  // The full energy hardly moves from one frame to the next, a mux does. The remaining may be a little above the full.
+  const bool steady = last == 0 || (full <= last + 10 && last <= full + 10);
+  if (!energy_x10_plausible(full) || remaining > full + 20 || !steady) {
+    energy_status_no_mux_count = 0;
+    return false;
+  }
+  if (energy_status_no_mux_count < EnergyStatusNoMuxFrames) {
+    energy_status_no_mux_count++;
+  }
+  return !BMS352_mux || energy_status_no_mux_count >= EnergyStatusNoMuxFrames;
+}
+
 void TeslaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
   // mux, temp, mux0_read, mux1_read are instance member variables (TESLA-BATTERY.h)
 
@@ -1285,6 +1302,14 @@ void TeslaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
     case 0x352:  // 850 BMS_energyStatus newer BMS
       datalayer_battery->status.CAN_battery_still_alive = CAN_STILL_ALIVE;
       mux = ((rx_frame.data.u8[0]) & 0x03);  //BMS_energyStatusIndex M : 0|2@1+ (1,0) [0|0] ""  X
+      if (energy_status_without_mux(rx_frame.data.u8)) {
+        // Also undoes what a frame before the first real values (all zeros) or a wrong guess has left
+        mux = 3;
+        mux0_read = false;
+        mux1_read = false;
+        BMS352_mux = false;
+        nominal_remaining_m0_seen = false;
+      }
       if (mux == 0) {
         battery_nominal_full_pack_energy_m0 =
             (((rx_frame.data.u8[3]) << 8) |

@@ -13,6 +13,7 @@
 #include "../../communication/nvm/comm_nvm.h"
 #include "../../datalayer/battery_aggregate.h"
 #include "../../datalayer/datalayer.h"
+#include "../../datalayer/datalayer_extended.h"
 #include "../../inverter/INVERTERS.h"
 #include "../../shunt/Shunt.h"
 #include "../hal/board_config.h"
@@ -80,6 +81,21 @@ struct BatteryCardView {
   int16_t temperature_min_dC;
 };
 
+/* A Tesla pack sends no SOH. The driver calculates one, and while it can't, 99 % goes to the inverter
+   with soh_available left true. Here that would look like a reading. */
+static bool soh_known(const DATALAYER_BATTERY_TYPE& pack) {
+  if (user_selected_battery_type == BatteryType::TeslaModel3Y ||
+      user_selected_battery_type == BatteryType::TeslaModelSX) {
+    if (&pack == &datalayer.battery) {
+      return datalayer_extended.tesla.soh_estimate_known;
+    }
+    if (&pack == &datalayer.battery2) {
+      return datalayer_extended.tesla_2.soh_estimate_known;
+    }
+  }
+  return pack.status.soh_available;
+}
+
 static void fill_card_view(BatteryCardView& v, const DATALAYER_BATTERY_TYPE& pack) {
   v.total_capacity_Wh = pack.info.total_capacity_Wh;
   v.reported_total_capacity_Wh = pack.info.reported_total_capacity_Wh;
@@ -99,7 +115,7 @@ static void fill_card_view(BatteryCardView& v, const DATALAYER_BATTERY_TYPE& pac
   v.real_soc = pack.status.real_soc;
   v.reported_soc = pack.status.reported_soc;
   v.soh_pptt = pack.status.soh_pptt;
-  v.soh_available = pack.status.soh_available;
+  v.soh_available = soh_known(pack);
   v.voltage_dV = pack.status.voltage_dV;
   v.cell_max_voltage_mV = pack.status.cell_max_voltage_mV;
   v.cell_min_voltage_mV = pack.status.cell_min_voltage_mV;
@@ -121,7 +137,8 @@ static void fill_card_view_aggregate(BatteryCardView& v) {
   v.real_soc = a.real_soc;
   v.reported_soc = a.reported_soc;
   v.soh_pptt = a.soh_pptt;
-  v.soh_available = a.soh_available;
+  // The lowest one: with one pack known, the 99 % of the other is above it
+  v.soh_available = a.soh_available && (soh_known(datalayer.battery) || soh_known(datalayer.battery2));
   v.voltage_dV = a.voltage_dV;
   v.max_charge_current_dA = a.max_charge_current_dA;
   v.max_discharge_current_dA = a.max_discharge_current_dA;
