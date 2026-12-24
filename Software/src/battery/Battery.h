@@ -193,6 +193,11 @@ class Battery {
   /* True while the integration itself wants the contactors open, for a battery without a BMS that could ask for it.
      The GPIO contactor control opens them at once, and closes them again when it is over and the battery allows it. */
   virtual bool contactors_must_open() { return false; }
+
+  /* The cells of a battery put together from groups, each read by a device of its own, as JSON for the web pages:
+     [["JK-01",16,1,21.5],...] with the name, number of cells, whether it is heard now, and the temperature or null.
+     In the order of the cells. Empty: one group, nothing to show. */
+  virtual String cell_groups_json() { return String(); }
 #endif  // SMALL_FLASH_DEVICE
 
   // False for an integration that does not read the temperature: 0 °C is then no reading

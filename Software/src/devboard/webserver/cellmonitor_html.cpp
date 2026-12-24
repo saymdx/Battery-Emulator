@@ -40,7 +40,8 @@ void append_uint(String& out, unsigned value, const char* suffix) {
 
 /* Everything the page draws from, as JSON: d = cell millivolts, b = per cell balancing flags (cells
    not read yet are left out of both), n = cells configured, a = the pack reports balancing active,
-   p = the pack reports balancing pending. A BMS can flag cells for balancing long before it
+   p = the pack reports balancing pending, g = the groups the
+   pack is made of, see Battery::cell_groups_json(). A BMS can flag cells for balancing long before it
    actually bleeds them; while the aggregate status reports that waiting state, the page labels the
    flagged bars as pending instead. The same text goes into the page and answers its polls. */
 void append_cell_json(String& out, const DATALAYER_BATTERY_TYPE& pack) {
@@ -69,7 +70,17 @@ void append_cell_json(String& out, const DATALAYER_BATTERY_TYPE& pack) {
   append_uint(out, cells, ",\"a\":");
   out += (pack.status.balancing_status == BALANCING_STATUS_ACTIVE) ? "1" : "0";
   out += ",\"p\":";
-  out += (pack.status.balancing_status == BALANCING_STATUS_BLOCKED) ? "1}" : "0}";
+  out += (pack.status.balancing_status == BALANCING_STATUS_BLOCKED) ? "1" : "0";
+#ifndef SMALL_FLASH_DEVICE
+  if (&pack == &datalayer.battery && battery) {
+    const String groups = battery->cell_groups_json();
+    if (groups.length() > 0) {
+      out += ",\"g\":";
+      out += groups;
+    }
+  }
+#endif  // SMALL_FLASH_DEVICE
+  out += "}";
 }
 
 // Page chrome. The More Battery Info link carries location.search along, so the pack selected here
@@ -81,6 +92,11 @@ const char page_head[] = INDEX_HTML_SUBPAGE_STYLE
 #volt{font-weight:700;line-height:24px}
 #graph{display:flex;align-items:flex-end;height:200px;margin-top:8px;cursor:pointer;touch-action:pan-y}
 .bar{flex:1;background-clip:content-box!important;padding-right:1px}
+.gh{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;margin-top:12px;padding-top:8px;border-top:1px solid var(--k6);font-size:14px;line-height:20px;text-align:left}
+.gh b{font-size:16px}.gh .off{color:var(--k19)}
+#gl{display:flex;font-size:11px;line-height:16px;font-weight:700}
+#gl span{overflow:hidden;white-space:nowrap;cursor:pointer;border-top:2px solid var(--k9);margin:4px 1px 0}
+#gl span:nth-child(even){border-color:var(--k5)}
 .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:10px 0}
 #val,.lgd{font-weight:700}
 .lgd{padding:2px 8px;border:1px solid transparent;border-radius:4px}
@@ -97,7 +113,8 @@ const char page_head[] = INDEX_HTML_SUBPAGE_STYLE
 // The middle badge is filled in by the script: balancing or pending bars, or a pack that reports
 // balancing without per cell flags.
 const char panel[] =
-    "<div class='battery-panel'><div id='volt'></div><div id='val'>Value: ...</div><div id='graph'></div>"
+    "<div class='battery-panel'><div id='volt'></div><div id='val'>Value: ...</div><div id='graph'></div><div "
+    "id='gl'></div>"
     "<div class='row'><span class='lgd' style='background:var(--k9);color:var(--k0)'>Idle</span>"
     "<span id='lgd' class='lgd' style='color:var(--k0)' hidden></span>"
     "<span class='lgd' style='background:#fff;color:var(--k0)'>Min/Max</span></div>"
@@ -115,21 +132,22 @@ const char panel[] =
 // In the graph the whole column counts, not just the bar, so a finger does not have to hit a bar a
 // few pixels wide and can slide along the pack to scrub through the cells. touch-action:pan-y keeps
 // the browser from cancelling that slide as a pan, while vertical swipes still scroll the page. The
-// column comes from the pointer's x position inside the graph's border, which also follows a finger
-// that has slid off the bar it started on: the bars share the width equally (flex:1), and
-// scrollWidth still spans all of them when 192 bars overflow a phone screen. Table cells select on
+// column comes from the pointer's x position, which also follows a finger that has slid off the bar it
+// started on. The groups of a pack made of several (j.g) differ in shade, and each has a heading of
+// its own in the table, where the cells are numbered as on the device that reads them. Table cells select on
 // a tap or a mouse hover, so a swipe that scrolls the table does not move the selection.
 //
 // H(cell, selected) holds both colour schemes, so the bars take their initial colour from it too. A
 // selected bar turns amber whatever its colour, which stays visible on the two pixel wide bars of a
 // phone. White is for the lowest and the highest cell.
 const char page_script[] = R"html(<script>
-const g=i=>document.getElementById(i),G=g('graph'),V=g('val'),C=g('cells'),T=g('volt'),Y=g('lgd'),P=G.parentNode;
-let d=[],b=[],p=-1,t,mn,mx;
-const H=(j,o,z=b[j])=>{G.children[j].style.background=o?'var(--k20)':z?'var(--k10)':d[j]==mn||d[j]==mx?'#fff':'var(--k9)';C.children[j].style.background=o?'var(--k4)':z?'#0F5A5E':''},
-S=i=>{if(p in d)H(p,0);H(p=i,1);V.textContent='Cell '+(i+1)+': '+d[i]+' mV'+(b[i]?' (balancing)':'')},
+const g=i=>document.getElementById(i),G=g('graph'),V=g('val'),C=g('cells'),T=g('volt'),L=g('gl'),Y=g('lgd'),P=G.parentNode;
+let d=[],b=[],p=-1,t,mn,mx,K=[],N=[],w=[];
+const H=(j,o,z=b[j])=>{G.children[j].style.background=o?'var(--k20)':z?'var(--k10)':d[j]==mn||d[j]==mx?'#fff':w[j]&&w[j][0]%2?'var(--k5)':'var(--k9)';K[j].style.background=o?'var(--k4)':z?'#0F5A5E':''},
+S=i=>{if(p in d)H(p,0);H(p=i,1);V.textContent=w[i]?N[w[i][0]][0]+', комірка '+w[i][1]+': '+d[i]+' мВ'+(b[i]?' (балансується)':''):'Cell '+(i+1)+': '+d[i]+' mV'+(b[i]?' (balancing)':'')},
 draw=j=>{
-d=j.d;b=j.b;G.textContent=C.textContent='';
+d=j.d;b=j.b;G.textContent=C.textContent=L.textContent='';
+K=[];w=[];N=j.g||[];N.forEach((x,k)=>{for(let c=1;c<=x[1];c++)w.push([k,c])});if(w.length!=d.length)w=[];
 const k=b.some(x=>x);
 Y.textContent=k?(j.p?'Pending':'Balancing'):j.a?'Balancing is active now!':'';
 Y.style.background=k?'var(--k10)':'var(--k20)';Y.hidden=!Y.textContent;
@@ -137,19 +155,23 @@ if(!d.length){p=-1;V.textContent='Value: ...';T.textContent=j.n?j.n+' cells conf
 mn=Math.min(...d);mx=Math.max(...d);const lo=mn-20,sc=180/(mx-mn+40);
 T.innerHTML='Min/Max: '+mn+'/'+mx+' mV<br>Delta: '+(mx-mn)+' mV'+(j.a?' (balancing now!)':'');
 d.forEach((mV,i)=>{
-const e=document.createElement('div'),r=document.createElement('div');
+const e=document.createElement('div'),r=document.createElement('div'),q=w[i];
+if(q&&q[1]==1){const x=N[q[0]],s=d.slice(i,i+x[1]),h=document.createElement('div'),l=document.createElement('span');
+h.className='gh';h.innerHTML='<b>'+x[0]+'</b><span>'+(s.reduce((a,c)=>a+c,0)/1000).toFixed(2)+' В · різниця '+(Math.max(...s)-Math.min(...s))+' мВ'+(x[3]!=null?' · '+x[3]+' °C':'')+'</span>'+(x[2]?'':'<span class=off>мовчить, дані старі</span>');
+C.appendChild(h);l.textContent=x[0];l.style.flex=x[1]+' 0 0';l.onclick=()=>h.scrollIntoView({behavior:'smooth'});L.appendChild(l);
+if(i)r.style.marginLeft='3px'}
 e.className='cell';
-e.innerHTML='<span'+(mV<3000?' class=lv>':'>')+'Cell '+(i+1)+'<br>'+mV+' mV</span>';
+e.innerHTML='<span'+(mV<3000?' class=lv>':'>')+(q?'№ '+q[1]:'Cell '+(i+1))+'<br>'+mV+' mV</span>';
 e.onclick=e.onmouseover=()=>S(i);
 r.className='bar';
 r.style.height=(mV-lo)*sc+20+'px';
 if(mV==mn||mV==mx)e.style.borderColor='#fff';
-G.appendChild(r);C.appendChild(e);H(i,0)});
+G.appendChild(r);C.appendChild(e);K.push(e);H(i,0)});
 p in d?S(p):(p=-1,V.textContent='Value: ...')},
 tick=()=>{clearTimeout(t);if(document.hidden)return;let w=5000;
 fetch(U,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{draw(j);w=20000}).catch(()=>0)
 .then(()=>{P.style.opacity=w>5000?'':.5;clearTimeout(t);t=setTimeout(tick,w)})};
-G.onpointerdown=G.onpointermove=v=>{const i=(v.clientX-G.getBoundingClientRect().left-G.clientLeft)/G.scrollWidth*d.length|0;i in d&&S(i)};
+G.onpointerdown=G.onpointermove=v=>{let i=d.length;while(i-->1&&G.children[i].getBoundingClientRect().left>v.clientX);i in d&&S(i)};
 document.addEventListener('visibilitychange',tick);
 draw(J);t=setTimeout(tick,20000)
 </script>)html";

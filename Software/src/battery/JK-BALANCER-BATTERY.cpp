@@ -684,6 +684,31 @@ String JkBalancerBattery::status_json() {
   return json;
 }
 
+String JkBalancerBattery::cell_groups_json() {
+  char text[JK_BALANCERS * 32 + 4] = "[";
+  size_t n = 1;
+  const uint32_t now = millis();
+  JkLock lock(jk_balancers.mutex);
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    if (!jk_balancers.places[i].used) {
+      continue;
+    }
+    const JkReading& r = jk_balancers.readings[i];
+    const uint32_t age = now - r.heard_ms;
+    const bool heard = r.heard_ms != 0 && (age < INTERVAL_10_S || age > 0x80000000);
+    char name[8];
+    char temperature[12] = "null";
+    jk_place_name(i, name, sizeof(name));
+    if (heard && r.has_temperature) {
+      snprintf(temperature, sizeof(temperature), "%.1f", r.temperature_dC / 10.0);
+    }
+    n += snprintf(text + n, sizeof(text) - n, "%s[\"%s\",%u,%d,%s]", n > 1 ? "," : "", name,
+                  (unsigned)jk_balancers.places[i].cells, heard ? 1 : 0, temperature);
+  }
+  snprintf(text + n, sizeof(text) - n, "]");
+  return String(text);
+}
+
 String JkHtmlRenderer::get_status_html() {
   return String("<button class='wide go' onclick=\"location.href='/jk'\">Балансири</button>");
 }

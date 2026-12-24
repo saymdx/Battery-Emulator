@@ -64,6 +64,7 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   const char* user_measured(int index, float volts);
   void user_forgets_measurements();
   String status_json();
+  String cell_groups_json() override;
 
  private:
   void read_balancers(uint32_t now);

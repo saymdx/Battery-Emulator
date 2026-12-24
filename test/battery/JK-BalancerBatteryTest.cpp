@@ -238,3 +238,10 @@ TEST_F(JkBalancerBatteryTest, StatusForThePage) {
   EXPECT_NE(strstr(json.c_str(), "\"name\":\"a\\\"\\\\?\""), nullptr) << json.c_str();
   EXPECT_NE(strstr(json.c_str(), "\"open\":0"), nullptr) << json.c_str();
 }
+
+TEST_F(JkBalancerBatteryTest, GroupsForTheCellPage) {
+  second(5);
+  talks[1] = 0;
+  second(12);
+  EXPECT_STREQ(jk->cell_groups_json().c_str(), "[[\"JK-01\",16,1,20.0],[\"JK-02\",14,0,null]]");
+}
