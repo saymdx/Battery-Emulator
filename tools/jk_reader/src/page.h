@@ -29,14 +29,14 @@ button.main{background:#1d5fc4;border-color:#1d5fc4;color:#fff}button:disabled{o
 <div class="card"><div class="row"><h2>Пошук</h2><button class="main" id="scan">Шукати балансири</button></div>
 <label class="check"><input type="checkbox" id="names" checked> Давати назви JK-01, JK-02… за порядком під'єднання</label>
 <div id="hint" class="soft"></div><div id="found"></div><details id="othersBox"><summary>Інші пристрої Bluetooth поруч</summary><div id="others"></div></details></div>
-<div class="card row"><a class="btn" href="/api/raw">Зберегти сирі дані</a><button id="reset">Обнулити лічильники</button></div><div id="sys" class="soft"></div>
+<div class="card row"><a class="btn" href="/api/raw">Зберегти дані й журнал</a><button id="reset">Обнулити лічильники</button></div><div id="sys" class="soft"></div>
 <script>
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 const num=(v,d)=>v==null?'—':v.toFixed(d).replace('.',',');
 const post=url=>fetch(url,{method:'POST'}).then(load).catch(()=>{});
 const STALE=5000;
-const WHY={noanswer:'Балансир не відповідає, пробую далі. Закрийте застосунок JK на телефоні: балансир тримає лише одне з\'єднання.',notjk:'Пристрій відповів, але це не схоже на балансир JK.',subscribe:'Балансир відповів, але не дозволив читати дані. Пробую ще раз.',lost:'Зв\'язок обірвався, під\'єднуюся знову.'};
+const WHY={noanswer:'Балансир не відповідає, пробую далі. Закрийте застосунок JK на телефоні: балансир тримає лише одне з\'єднання.',silent:'Не чую цього балансира. Живлення на ньому є? Він не під\'єднаний до телефона чи іншої плати?',notjk:'Пристрій відповів, але це не схоже на балансир JK.',subscribe:'Балансир відповів, але не дозволив читати дані. Пробую ще раз.',lost:'Зв\'язок обірвався, під\'єднуюся знову.'};
 function big(items){const b=el('div','big');for(const [k,v] of items){const d=el('div');d.append(el('span','soft',k),el('b','',v));b.append(d)}return b}
 function edges(v){let lo=-1,hi=-1;v.forEach((x,i)=>{if(x>0){if(lo<0||x<v[lo])lo=i;if(hi<0||x>v[hi])hi=i}});return [lo,hi]}
 const fresh=d=>d.connected&&d.v&&d.v.length&&d.age<STALE;
@@ -107,7 +107,7 @@ function show(s){
   last=s;
   document.querySelectorAll('[data-chem]').forEach(b=>{const on=+b.dataset.chem===s.chem;b.className=on?'main':'';b.setAttribute('aria-pressed',on)});
   $('chemNote').textContent=s.chem?'У кожен балансир записується: балансування від '+num(s.wantV,2)+' В, струм до '+num(s.wantA,1)+' А.':'Виберіть хімію: плата запише в кожен балансир, від якої напруги балансувати (LFP 3,45 В, NMC 3,9 В), і струм 0,3 А.';
-  $('sys').textContent='Плата працює '+Math.floor(s.uptime/3600)+' год '+Math.floor(s.uptime/60)%60+' хв, найменше вільної пам\'яті '+Math.round(s.heap/1024)+' КБ';
+  $('sys').textContent='Плата працює '+Math.floor(s.uptime/3600)+' год '+Math.floor(s.uptime/60)%60+' хв, найменше вільної пам\'яті '+Math.round(s.heap/1024)+' КБ'+(s.restarts?', Bluetooth зависав, перезапусків: '+s.restarts:'');
   $('total').replaceChildren(...total(s.devices));$('devices').replaceChildren(...s.devices.map(device));
   const have=new Set(s.devices.map(d=>d.addr)),list=s.found.filter(f=>!have.has(f.addr)).sort((a,b)=>b.rssi-a.rssi),jk=list.filter(f=>f.jk),rest=list.filter(f=>!f.jk);
   $('found').replaceChildren(...jk.map(f=>foundRow(f,s)));$('others').replaceChildren(...rest.map(f=>foundRow(f,s)));$('othersBox').hidden=!rest.length;

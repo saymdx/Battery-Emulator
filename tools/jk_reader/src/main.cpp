@@ -9,6 +9,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <math.h>
+#include <stdarg.h>
 #include "jk_proto.h"
 #include "page.h"
 
@@ -19,6 +20,10 @@ static const int MAX_DEVICES = CONFIG_BT_NIMBLE_MAX_CONNECTIONS;
 static const uint32_t CONNECT_TIMEOUT_MS = 8000;
 static const uint32_t SILENT_MS = 15000;    // Nothing at all from the device: reconnect
 static const uint32_t ASK_AGAIN_MS = 5000;  // Connected, but no cell voltages: ask again
+static const uint32_t HEARD_MS = 15000;     // Connect only to a device heard this recently
+static const uint32_t LISTEN_MS = 5000;
+static const uint32_t LISTEN_PAUSE_MS = 3000;
+static const uint32_t LISTEN_PAUSE_BUSY_MS = 10000;  // Listening takes time from the devices already connected
 static const uint32_t RETRY_MIN_MS = 2000;
 static const uint32_t RETRY_MAX_MS = 30000;
 static const uint32_t SCAN_MS = 15000;
@@ -46,11 +51,13 @@ struct Device {
   NimBLEClient* client;
   NimBLERemoteCharacteristic* characteristic;
   uint32_t next_try_ms;
+  uint32_t tries;
   uint32_t retry_ms;
   uint32_t asked_ms;
 
   // Filled as data comes in
   bool connected;
+  uint32_t heard_ms;  // 0: not since the last try
   bool layout_sure;
   int8_t rssi;
   JkProto layout;
@@ -98,8 +105,38 @@ static uint8_t chemistry = 0;  // Index in START_MV
 static volatile bool scan_wanted = false;
 static volatile bool scan_stop_wanted = false;
 static volatile bool scanning = false;
-static SemaphoreHandle_t mutex;  // Guards everything above
+static volatile bool listening = false;  // This search is only for the chosen devices, not for the page
+static SemaphoreHandle_t mutex;          // Guards everything above
 static WebServer server(80);
+
+// What happened to the connections, for the file saved from the page
+static const int LOG_LINES = 80;
+static char log_lines[LOG_LINES][96];
+static uint32_t log_count = 0;
+static portMUX_TYPE log_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static void note(const char* format, ...) {
+  char line[96];
+  const uint32_t now = millis();
+  int used = snprintf(line, sizeof(line), "%lu.%lu ", (unsigned long)(now / 1000), (unsigned long)(now / 100 % 10));
+  va_list args;
+  va_start(args, format);
+  vsnprintf(line + used, sizeof(line) - used, format, args);
+  va_end(args);
+  Serial.println(line);
+  portENTER_CRITICAL(&log_mux);
+  memcpy(log_lines[log_count++ % LOG_LINES], line, sizeof(line));
+  portEXIT_CRITICAL(&log_mux);
+}
+
+// Survives a restart, but not a loss of power
+struct Kept {
+  uint32_t magic;
+  uint32_t restarts;  // By itself, since the last connection that worked
+  uint32_t first;     // Which device to try first
+};
+static const uint32_t KEPT_MAGIC = 0x4A4B5232;
+static RTC_NOINIT_ATTR Kept kept;
 
 struct Lock {
   Lock() { xSemaphoreTake(mutex, portMAX_DELAY); }
@@ -125,7 +162,7 @@ static void save_devices() {  // With the lock held
     if (devices[i].used && !devices[i].remove) {
       memcpy(saved[i].addr, devices[i].addr, 6);
       saved[i].addr_type = devices[i].addr_type;
-      saved[i].used = 1;
+      saved[i].used = devices[i].name_wanted ? 3 : 1;
       strlcpy(saved[i].name, devices[i].name, sizeof(saved[i].name));
     }
   }
@@ -150,8 +187,9 @@ static bool load_devices() {
   bool any = false;
   for (int i = 0; i < MAX_DEVICES; i++) {
     clear_device(devices[i]);
-    if (size == sizeof(saved) && saved[i].used == 1) {
+    if (size == sizeof(saved) && (saved[i].used & 1)) {
       devices[i].used = true;
+      devices[i].name_wanted = saved[i].used & 2;
       memcpy(devices[i].addr, saved[i].addr, 6);
       devices[i].addr_type = saved[i].addr_type;
       strlcpy(devices[i].name, saved[i].name, sizeof(devices[i].name));
@@ -163,16 +201,17 @@ static bool load_devices() {
 
 // ── Looking for devices ──
 
-// JK devices are named "JK...", or offer the service FFE0, or end their manufacturer data with their own address
+// JK devices are named "JK...", or have an address of Jikong's, or end their manufacturer data with their own
+// address. The service FFE0 alone says nothing: many other devices offer it.
 static bool looks_like_jk(const NimBLEAdvertisedDevice* adv, const std::string& name) {
-  if (name.compare(0, 2, "JK") == 0 || adv->isAdvertisingService(NimBLEUUID((uint16_t)0xFFE0))) {
+  const uint8_t* own = adv->getAddress().getVal();
+  if (name.compare(0, 2, "JK") == 0 || (own[5] == 0xC8 && own[4] == 0x47 && (own[3] == 0x80 || own[3] == 0x8C))) {
     return true;
   }
   const std::string data = adv->haveManufacturerData() ? adv->getManufacturerData() : std::string();
   if (data.size() < 6) {
     return false;
   }
-  const uint8_t* own = adv->getAddress().getVal();
   for (int i = 0; i < 6; i++) {
     if ((uint8_t)data[data.size() - 6 + i] != own[5 - i]) {
       return false;
@@ -187,6 +226,13 @@ class ScanCallbacks : public NimBLEScanCallbacks {
     const bool jk = looks_like_jk(adv, name);
     const uint8_t* addr = adv->getAddress().getVal();
     Lock lock;
+    for (Device& d : devices) {
+      if (d.used && !d.connected && memcmp(d.addr, addr, 6) == 0) {
+        d.heard_ms = max(millis(), 1UL);
+        d.addr_type = adv->getAddressType();
+        d.rssi = adv->getRSSI();
+      }
+    }
     Found* entry = nullptr;
     for (int i = 0; i < found_count; i++) {
       if (memcmp(found[i].addr, addr, 6) == 0) {
@@ -334,7 +380,7 @@ static void write_setting(int index) {
       }
     }
   }
-  Serial.printf("[%d] setting 0x%02X = %u: %s\n", index + 1, reg, (unsigned)value, accepted ? "accepted" : "refused");
+  note("[%d] setting 0x%02X = %u: %s", index + 1, reg, (unsigned)value, accepted ? "accepted" : "refused");
   Lock lock;
   d.write_state = accepted ? WriteState::Accepted : WriteState::Refused;
 }
@@ -361,6 +407,7 @@ static void follow_device(int index) {
   }
   if (d.name_wanted) {
     d.name_wanted = false;
+    save_devices();
     if (!took_over(index, REG_NAME, 0)) {
       want_write(d, REG_NAME, 0);
       return;
@@ -394,9 +441,11 @@ static bool connect_device(int index) {
       return false;
     }
     d.client->setConnectTimeout(CONNECT_TIMEOUT_MS);
-    d.client->setConnectionParams(48, 80, 0, 500);  // Every 60-100 ms, lost after 5 s
   }
-  Serial.printf("[%d] connecting to %s\n", index + 1, d.name);
+  // Data every 30-60 ms, lost after 5 s. Every second try leaves Wi-Fi some of the time while it calls the device.
+  const bool share = (d.tries++ + kept.restarts) % 2 == 0;
+  d.client->setConnectionParams(24, 48, 0, 500, share ? 96 : 16, share ? 64 : 16);
+  note("[%d] connecting to %s, %d dBm, %s", index + 1, d.name, d.rssi, share ? "shared" : "full");
   ble_addr_t address;  // Not NimBLEAddress(bytes, type): that one turns the bytes around
   memcpy(address.val, d.addr, 6);
   address.type = d.addr_type;
@@ -408,7 +457,7 @@ static bool connect_device(int index) {
   NimBLERemoteService* service = d.client->getService("FFE0");
   NimBLERemoteCharacteristic* characteristic = service ? service->getCharacteristic("FFE1") : nullptr;
   if (!characteristic) {
-    Serial.printf("[%d] not a JK device: it has no FFE0/FFE1\n", index + 1);
+    note("[%d] not a JK device: it has no FFE0/FFE1", index + 1);
     d.problem = "notjk";
     d.problem_code = d.client->getLastError();
     d.client->disconnect();
@@ -451,12 +500,41 @@ static bool connect_device(int index) {
   return true;
 }
 
+// The library takes no new connection until the chip has reported the end of the last one, and it waits for that
+// forever: every later try would fail with code 2.
+static bool wait_until_free() {
+  for (int i = 0; i < 40; i++) {
+    if (!ble_gap_conn_active()) {
+      return true;
+    }
+    if (i % 10 == 0) {
+      ble_gap_conn_cancel();
+    }
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
+  return false;
+}
+
+static void restart_after(int index) {
+  kept.restarts++;
+  kept.first = (index + 1) % MAX_DEVICES;
+  note("Bluetooth is stuck, restarting the board");
+  if (kept.restarts > 5) {
+    vTaskDelay(pdMS_TO_TICKS(60000));  // It doesn't help: leave time to read the page
+  }
+  ESP.restart();
+}
+
 static void drop_client(Device& d) {
   if (d.client) {
     NimBLEDevice::deleteClient(d.client);  // Disconnects as well
     d.client = nullptr;
     d.characteristic = nullptr;
   }
+}
+
+static bool heard(const Device& d, uint32_t now) {
+  return d.heard_ms != 0 && now - d.heard_ms < HEARD_MS;
 }
 
 static void run_device(int index) {
@@ -475,7 +553,7 @@ static void run_device(int index) {
   if (d.connected && !d.client->isConnected()) {
     d.problem = "lost";
     d.problem_code = d.client->getLastError();
-    Serial.printf("[%d] connection lost, code %d\n", index + 1, d.problem_code);
+    note("[%d] connection lost, code %d", index + 1, d.problem_code);
     d.characteristic = nullptr;
     d.next_try_ms = now;
     Lock lock;
@@ -487,15 +565,23 @@ static void run_device(int index) {
     return;
   }
   if (!d.connected) {
-    if ((int32_t)(now - d.next_try_ms) < 0 || scanning) {
+    if ((int32_t)(now - d.next_try_ms) < 0 || scanning || !heard(d, now)) {
       return;
     }
     if (connect_device(index)) {
-      Serial.printf("[%d] connected\n", index + 1);
+      note("[%d] connected", index + 1);
       d.retry_ms = RETRY_MIN_MS;
+      kept.restarts = 0;
     } else {
-      Serial.printf("[%d] no connection: %s, code %d\n", index + 1, d.problem ? d.problem : "?", d.problem_code);
+      note("[%d] no connection: %s, code %d", index + 1, d.problem ? d.problem : "?", d.problem_code);
+      if (!wait_until_free()) {
+        restart_after(index);
+      }
       drop_client(d);
+      {
+        Lock lock;
+        d.heard_ms = 0;
+      }
       d.next_try_ms = millis() + d.retry_ms;
       d.retry_ms = min(d.retry_ms * 2, RETRY_MAX_MS);
     }
@@ -519,7 +605,7 @@ static void run_device(int index) {
   }
   const uint32_t checked = millis();
   if (checked - last_data_ms > SILENT_MS) {
-    Serial.printf("[%d] silent, connecting again\n", index + 1);
+    note("[%d] silent, connecting again", index + 1);
     d.client->disconnect();
     return;
   }
@@ -530,29 +616,80 @@ static void run_device(int index) {
   }
 }
 
+static bool start_scan(uint32_t duration_ms, bool for_page) {
+  NimBLEScan* scan = NimBLEDevice::getScan();
+  scan->setActiveScan(for_page);  // The name may only come when asked for, but here it isn't needed
+  listening = !for_page;
+  scanning = true;  // First, the end of the search clears it
+  if (!scan->start(duration_ms, false)) {
+    note("search doesn't start");
+    scanning = false;
+  }
+  return scanning;
+}
+
+static void stop_scan() {
+  NimBLEDevice::getScan()->stop();
+  scanning = false;
+}
+
+// Listens for the chosen devices that aren't connected, until one of them is there
+static void listen_for_devices() {
+  static uint32_t next_ms = 0;
+  static bool started = false;
+  const uint32_t now = millis();
+  bool wanted = false;
+  bool there = false;
+  bool busy = false;
+  for (const Device& d : devices) {
+    busy = busy || d.connected;
+    if (d.used && !d.remove && !d.connected && (int32_t)(now - d.next_try_ms) >= 0) {
+      wanted = true;
+      there = there || heard(d, now);
+    }
+  }
+  if (started && (there || !scanning)) {  // Done, or taken over by a search for the page
+    started = false;
+    if (scanning && listening) {
+      stop_scan();
+    }
+    next_ms = now + (busy && !there ? LISTEN_PAUSE_BUSY_MS : LISTEN_PAUSE_MS);
+    Lock lock;
+    for (Device& d : devices) {
+      if (d.used && !d.connected && !there) {
+        d.problem = "silent";
+        d.problem_code = 0;
+      }
+    }
+  }
+  if (wanted && !there && !scanning && (int32_t)(now - next_ms) >= 0) {
+    started = start_scan(LISTEN_MS, false);
+  }
+}
+
 static void bluetooth_task(void*) {
   for (;;) {
     if (scan_stop_wanted) {
       scan_stop_wanted = false;
       scan_wanted = false;
-      NimBLEDevice::getScan()->stop();
-      scanning = false;
+      stop_scan();
     }
-    if (scan_wanted && !scanning) {
+    if (scan_wanted && (!scanning || listening)) {
       scan_wanted = false;
+      if (scanning) {
+        stop_scan();
+      }
       {
         Lock lock;
         found_count = 0;
       }
-      scanning = true;  // First, the end of the search clears it
-      if (!NimBLEDevice::getScan()->start(SCAN_MS, false)) {
-        scanning = false;
-      }
+      start_scan(SCAN_MS, true);
     }
+    listen_for_devices();
     for (int i = 0; i < MAX_DEVICES; i++) {
-      run_device(i);
+      run_device((kept.first + i) % MAX_DEVICES);
     }
-    vTaskDelay(pdMS_TO_TICKS(500));
+    vTaskDelay(pdMS_TO_TICKS(200));
   }
 }
 
@@ -637,9 +774,10 @@ static void send_state() {
   {
     Lock lock;
     const uint32_t now = millis();
-    out = "{\"uptime\":" + String(now / 1000) + ",\"scanning\":" + (scanning || scan_wanted ? "true" : "false") +
-          ",\"max\":" + String(MAX_DEVICES) + ",\"chem\":" + String(chemistry) +
-          ",\"wantA\":" + String(BALANCE_CURRENT_MA / 1000.0f, 1) +
+    out = "{\"uptime\":" + String(now / 1000) +
+          ",\"scanning\":" + ((scanning && !listening) || scan_wanted ? "true" : "false") +
+          ",\"max\":" + String(MAX_DEVICES) + ",\"restarts\":" + String(kept.restarts) +
+          ",\"chem\":" + String(chemistry) + ",\"wantA\":" + String(BALANCE_CURRENT_MA / 1000.0f, 1) +
           ",\"wantV\":" + String(START_MV[chemistry] / 1000.0f, 2) + ",\"heap\":" + String(ESP.getMinFreeHeap()) +
           ",\"devices\":[";
     bool first = true;
@@ -824,6 +962,14 @@ static void send_raw() {
     }
     server.sendContent(out);
   }
+  const uint32_t count = log_count;
+  for (uint32_t i = count > LOG_LINES ? count - LOG_LINES : 0; i < count; i++) {
+    char line[96];
+    portENTER_CRITICAL(&log_mux);
+    memcpy(line, log_lines[i % LOG_LINES], sizeof(line));
+    portEXIT_CRITICAL(&log_mux);
+    server.sendContent(String(line) + "\n");
+  }
   server.sendContent("");
 }
 
@@ -842,6 +988,11 @@ static void print_summary() {
 void setup() {
   Serial.begin(115200);
   mutex = xSemaphoreCreateMutex();
+  if (kept.magic != KEPT_MAGIC) {
+    kept = {KEPT_MAGIC, 0, 0};
+  }
+  kept.first %= MAX_DEVICES;
+  note("start, reset reason %d, restarts %u", (int)esp_reset_reason(), (unsigned)kept.restarts);
   scan_wanted = !load_devices();
 
   WiFi.mode(WIFI_AP);
@@ -853,7 +1004,6 @@ void setup() {
   NimBLEDevice::setPower(9);
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setScanCallbacks(&scan_callbacks, true);
-  scan->setActiveScan(true);  // The name may only come with the answer
   scan->setInterval(100);
   scan->setWindow(50);  // The other half is left to Wi-Fi and the connections
   scan->setMaxResults(0);
