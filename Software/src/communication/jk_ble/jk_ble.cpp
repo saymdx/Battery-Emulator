@@ -161,6 +161,9 @@ static void stop_scan() {
 
 static void handle_frame(int index, uint32_t now) {  // With the lock held
   Link& l = links[index];
+  if (memcmp(l.address, jk_balancers.places[index].address, 6) != 0) {
+    return;  // Another one has just got this place
+  }
   JkReading& r = jk_balancers.readings[index];
   const uint8_t* f = l.assembler.frame();
   if (f[4] == JK_FRAME_INFO) {
@@ -636,6 +639,9 @@ static void bluetooth_task(void*) {
       start_scan(SEARCH_MS, true);
     }
     listen_for_balancers();
+    for (int i = 0; i < JK_BALANCERS; i++) {
+      follow_place(i);  // All first: two may have changed places, and only one that is let go can be called
+    }
     for (int i = 0; i < JK_BALANCERS; i++) {
       run_balancer(i);
     }

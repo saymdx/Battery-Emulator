@@ -16,7 +16,7 @@ static const char PAGE[] PROGMEM = INDEX_HTML_HEADER HELP_SCRIPT INDEX_HTML_SUBP
 .r b{text-align:right}.why{color:var(--k7);font-size:14px;line-height:19px;text-align:left;margin:8px 0 0}
 .bl{border-top:1px solid var(--k6);padding:10px 0;text-align:left;font-size:15px}
 .bl .top{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;align-items:center}
-.bl small{color:var(--k7);display:block;line-height:18px}.bad{color:var(--k19)!important}
+.lk a{display:inline-block;padding:8px 18px 4px 0}.why a,.lk a{color:var(--k11)}.bl small{color:var(--k7);display:block;line-height:18px}.bad{color:var(--k19)!important}
 .cs{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:4px;margin:8px 0 0}
 .cs span{background:var(--k8);border-radius:6px;padding:4px 0;text-align:center;font-size:13px}
 .cs .hi{outline:2px solid #259460}.cs .lo{outline:2px solid var(--k19)}
@@ -39,10 +39,12 @@ var W=['','чекаємо всі балансири й комірки','бала
 var O=['дозволено замкнути','чекаємо всі балансири й комірки','комірка вище дозволеного','комірка нижче дозволеного','інвертор не послухав 0 А','балансир мовчить понад хвилину','датчик струму мовчить понад хвилину','немає ні сигналу інвертора, ні струму 15 хвилин','батарея порожня, чекаємо на заряд'];
 var P={noanswer:'не відповідає',notjk:'це не JK',lost:'зв’язок втрачено',silent:'не чути'};
 var R={name:'назву',cells:'кількість комірок',start:'напругу початку',current:'струм',switch:'вмикання балансування'};
-var last='';
+var last='',rep=0;
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function act(d,q,ask){if(ask&&!confirm(ask))return;fetch('/jkDo?do='+d+(q||''),{method:'POST'}).then(function(r){return r.text().then(function(t){if(!r.ok)alert(t);last='';load()})}).catch(function(){alert('Плата не відповідає')})}
+function repl(n){rep=n;act('search')}
+function move(n){var v=prompt('Новий номер для '+pad(n)+', від 1 до 8. Якщо він зайнятий, балансири поміняються номерами.');if(v)act('move','&n='+n+'&v='+encodeURIComponent(v))}
 function put(id,h){var e=$(id);if(e.dataset.h!==h&&!e.contains(document.activeElement&&document.activeElement.tagName=='INPUT'?document.activeElement:null)){e.dataset.h=h;e.innerHTML=h}}
 function row(a,b,c){return '<span>'+a+'</span><b'+(c?' class=bad':'')+'>'+b+'</b>'}
 function pad(n){return 'JK-0'+n}
@@ -60,15 +62,16 @@ h+='<div class=bt>';
 if(j.open==7||j.open==8)h+='<button class=go onclick="act(\'start\',\'\',\'Замкнути контактори на 2 хвилини, щоб інвертор запустився?\')">Запустити інвертор</button>';
 if(j.open>=2&&j.open<=4)h+='<button class=red onclick="act(\'clear\',\'\',\'Причину усунено й батарею перевірено?\')">Дозволити контактори знову</button>';
 put('sum',h+'</div>');
-var ad={};j.list.forEach(function(b){if(b.addr)ad[b.addr]=(ad[b.addr]||0)+1});h='';
-j.list.forEach(function(b){var s,bad=true;
+var ad={},nx=1;j.list.forEach(function(b){if(b.addr)ad[b.addr]=(ad[b.addr]||0)+1});h='';
+j.list.forEach(function(b){var s,bad=true;for(;nx<b.n;nx++)h+='<div class=bl><div style="display:flex;justify-content:space-between;align-items:center"><span><b>'+pad(nx)+'</b> вільний номер</span>'+(j.can?'':'<button onclick="repl('+nx+')">Поставити новий</button>')+'</div></div>';nx=b.n+1;
 if(!b.on)s=b.problem?P[b.problem]||b.problem:'підключаємо…';else if(!b.age&&!b.seen)s='чекаємо комірки…';else if(!b.want)s='бачить '+b.seen+', впишіть кількість комірок';else if(!b.fits)s='бачить '+b.seen+', а задано '+b.want;else{s='на зв’язку';bad=false}
 h+='<div class=bl><div class=top><div><b>'+pad(b.n)+'</b> <span'+(bad?' class=bad':'')+'>'+s+'</span></div><input type=number min=1 max=24 value="'+(b.want||'')+'" placeholder="шт." aria-label="Кількість комірок" onchange="act(\'cells\',\'&n='+b.n+'&v=\'+this.value)"><button class="red x" aria-label="Прибрати" onclick="act(\'remove\',\'&n='+b.n+'\',\'Прибрати '+pad(b.n)+'?\')">✕</button></div><small>'+[esc(b.name),esc(b.model),b.t!=null?b.t+' °C':b.age||b.seen?'<span class=bad>без датчика температури</span>':'',b.bal===false?'балансування вимкнено':b.balA?'балансує '+b.balA+' А':'',b.maxA?'до '+b.maxA+' А':'',b.on&&b.rssi?b.rssi+' dBm':'',b.drops?'обривів: '+b.drops:''].filter(Boolean).join(' · ')+'</small>';
 if(b.addr!=null&&!j.can){h+='<small>Номер на шині: '+b.addr+(ad[b.addr]>1?' <span class=bad>– однаковий у кількох</span>':'')+(b.addr!=b.n&&b.on?' <a href="#" onclick="act(\'address\',\'&n='+b.n+'\',\'Ця команда ще не перевірена. Плата порівняє налаштування балансира до й після, а зайву зміну поверне. Спробувати?\');return false">змінити на '+b.n+'</a>':'')+'</small>'}
+if(!j.can)h+='<small class=lk><a href="#" onclick="repl('+b.n+');return false">Замінити на новий</a><a href="#" onclick="move('+b.n+');return false">Змінити номер</a></small>';
 if(b.refused)h+='<small class=bad>Не прийняв '+(R[b.refused]||b.refused)+'</small>';h+='</div>'});
 put('list',h||'<p class=why>Ще жодного. Увімкніть балансири й натисніть «Знайти балансири».</p>');
 $('find').disabled=j.searching;$('find').textContent=j.searching?'Шукаю…':'Знайти балансири';
-h='';j.found.forEach(function(f){h+='<div class="bl top" style="display:flex;justify-content:space-between;align-items:center"><span>'+esc(f.name||'без назви')+(f.rssi?' <small style="display:inline">'+f.rssi+' dBm</small>':'')+'</span>'+(f.added?'<span>додано</span>':'<button onclick="act(\'add\',\'&i='+f.i+'\')">Додати</button>')+'</div>'});put('found',h);
+h=rep?'<p class=why>Новий балансир стане <b>'+pad(rep)+'</b>, кількість комірок залишиться. <a href="#" onclick="rep=0;last=\'\';load();return false">Скасувати</a></p>'+(j.searching||j.found.some(function(f){return !f.added})?'':'<p class="why bad">Нових балансирів не видно. Чи він увімкнений і не з’єднаний із телефоном?</p>'):'';j.found.forEach(function(f){h+='<div class="bl top" style="display:flex;justify-content:space-between;align-items:center"><span>'+esc(f.name||'без назви')+(f.rssi?' <small style="display:inline">'+f.rssi+' dBm</small>':'')+'</span>'+(f.added?'<span>додано</span>':(rep?'<button class=go onclick="act(\'replace\',\'&n='+rep+'&i='+f.i+'\');rep=0">Поставити '+pad(rep)+'</button>':'<button onclick="act(\'add\',\'&i='+f.i+'\')">Додати</button>'))+'</div>'});put('found',h);
 $('res').textContent=j.result;
 h='';j.list.forEach(function(b){if(!b.v.length)return;var v=b.v.map(function(x){return x*b.corr}),lo=Math.min.apply(0,v),hi=Math.max.apply(0,v),t=v.reduce(function(a,c){return a+c},0);
 h+='<div class=bl><b>'+pad(b.n)+'</b> '+(t/1000).toFixed(2)+' В, різниця '+Math.round(hi-lo)+' мВ'+(b.age>5?' <span class=bad>'+b.age+' с тому</span>':'')+'<div class=cs>'+v.map(function(x){return '<span'+(hi-lo>2&&x==hi?' class=hi':hi-lo>2&&x==lo?' class=lo':'')+'>'+(x/1000).toFixed(3)+'</span>'}).join('')+'</div></div>'});
@@ -97,12 +100,15 @@ static const char* const TEXT = "text/plain; charset=utf-8";
 // Returns what went wrong, or nullptr
 static const char* run_action(JkBalancerBattery& jk, const String& action, int index, const String& value) {
   const uint8_t engaged = datalayer.system.status.contactors_engaged;
-  const bool changes_battery = action == "add" || action == "remove" || action == "cells" || action == "address";
+  const bool changes_battery = action == "add" || action == "remove" || action == "replace" || action == "move" ||
+                               action == "cells" || action == "address";
   if (changes_battery && (engaged == 1 || engaged == 3)) {
     return "Спершу розімкніть контактори, наприклад кнопкою аварійної зупинки";
   }
   const bool exists = index >= 0 && index < JK_BALANCERS;
-  if ((action == "remove" || action == "cells" || action == "address" || action == "measured") && !exists) {
+  if ((action == "remove" || action == "replace" || action == "move" || action == "cells" || action == "address" ||
+       action == "measured") &&
+      !exists) {
     return "Немає такого балансира";
   }
   if (action == "search") {
@@ -110,6 +116,18 @@ static const char* run_action(JkBalancerBattery& jk, const String& action, int i
     jk_balancers.search_wanted = true;
   } else if (action == "add") {
     return jk_add_balancer(value.toInt()) ? nullptr : "Не вдалося додати: вже 8 балансирів або його більше не видно";
+  } else if (action == "replace") {
+    if (user_selected_jk_can) {
+      return "По CAN новому балансиру задайте в застосунку JK той самий номер на шині";
+    }
+    return jk_replace_balancer(index, value.toInt())
+               ? nullptr
+               : "Не вдалося: цей балансир уже має номер або його більше не видно";
+  } else if (action == "move") {
+    if (user_selected_jk_can) {
+      return "По CAN номер задається в застосунку JK";
+    }
+    return jk_move_balancer(index, value.toInt() - 1) ? nullptr : "Номер має бути від 1 до 8";
   } else if (action == "remove") {
     jk_remove_balancer(index);
   } else if (action == "cells") {
@@ -167,7 +185,8 @@ void register_jk_routes(AsyncWebServer& server) {
     };
     const String action = get("do");
     const char* wrong =
-        jk ? run_action(*jk, action, get("n").toInt() - 1, action == "add" ? get("i") : get("v")) : "Не та батарея";
+        jk ? run_action(*jk, action, get("n").toInt() - 1, action == "add" || action == "replace" ? get("i") : get("v"))
+           : "Не та батарея";
     request->send(wrong ? 409 : 200, TEXT, wrong ? wrong : "OK");
   });
   // After /jk.json and /jkDo: a route also answers for what is below it

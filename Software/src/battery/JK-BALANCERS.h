@@ -85,6 +85,13 @@ void jk_save_places();  // Takes the lock itself
 bool jk_add_balancer(int found_index);
 void jk_remove_balancer(int index);
 
+// Puts what the search found into this place, instead of the balancer there if there is one. The number of cells stays,
+// the comparison with the multimeter goes. False: not found, or it already has another place.
+bool jk_replace_balancer(int index, int found_index);
+
+// Gives the balancer another place. One that is there already goes to the place it left.
+bool jk_move_balancer(int from, int to);
+
 // The name of the balancer in this place: JK-01, JK-02...
 void jk_place_name(int index, char* out, unsigned size);
 

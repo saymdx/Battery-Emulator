@@ -245,3 +245,43 @@ TEST_F(JkBalancerBatteryTest, GroupsForTheCellPage) {
   second(12);
   EXPECT_STREQ(jk->cell_groups_json().c_str(), "[[\"JK-01\",16,1,20.0],[\"JK-02\",14,0,null]]");
 }
+
+TEST_F(JkBalancerBatteryTest, ReplacedBalancerKeepsTheNumberAndTheCells) {
+  for (int i = 0; i < 7; i++) {
+    place(i, 10 + i);
+    jk_balancers.places[i].address[0] = 50 + i;
+    jk_balancers.places[i].ratio = 1.001f;
+  }
+  jk_balancers.found_count = 2;
+  jk_balancers.found[0] = JkFound{{99}, 0, true, -50, "JK_B2A24S20P"};
+  jk_balancers.found[1] = JkFound{{55}, 0, true, -50, "JK-06"};
+  EXPECT_FALSE(jk_replace_balancer(2, 1));  // Has a place already
+  EXPECT_FALSE(jk_replace_balancer(8, 0));
+  EXPECT_TRUE(jk_replace_balancer(2, 0));
+  EXPECT_EQ(jk_balancers.places[2].address[0], 99);
+  EXPECT_EQ(jk_balancers.places[2].cells, 12);
+  EXPECT_EQ(jk_balancers.places[2].ratio, 0);
+  EXPECT_EQ(jk_balancers.places[7].used, 0);
+  EXPECT_EQ(jk_balancers.places[3].address[0], 53);
+
+  // Removed first, then the new one is added: the free number again
+  jk_remove_balancer(2);
+  EXPECT_TRUE(jk_add_balancer(0));
+  EXPECT_EQ(jk_balancers.places[2].address[0], 99);
+}
+
+TEST_F(JkBalancerBatteryTest, BalancersChangeNumbers) {
+  jk_balancers.places[0].address[0] = 50;
+  jk_balancers.places[1].address[0] = 51;
+  second(5);
+  EXPECT_TRUE(jk_move_balancer(0, 1));
+  EXPECT_EQ(jk_balancers.places[0].address[0], 51);
+  EXPECT_EQ(jk_balancers.places[0].cells, 14);
+  EXPECT_EQ(jk_balancers.places[1].address[0], 50);
+  EXPECT_EQ(jk_balancers.readings[0].heard_ms, 0u);
+  EXPECT_TRUE(jk_move_balancer(0, 4));
+  EXPECT_EQ(jk_balancers.places[0].used, 0);
+  EXPECT_EQ(jk_balancers.places[4].address[0], 51);
+  EXPECT_FALSE(jk_move_balancer(0, 1));  // Nothing there
+  EXPECT_FALSE(jk_move_balancer(1, 8));
+}
