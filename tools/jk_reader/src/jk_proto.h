@@ -1,4 +1,4 @@
-// From https://github.com/Giddy-Up224/CYD-JK-BMS-Display-BLE, without everything that writes to the device.
+// From https://github.com/Giddy-Up224/CYD-JK-BMS-Display-BLE, changed: writes go through jkBuildWrite only.
 //
 // MIT License
 //
@@ -129,6 +129,8 @@ class JkAssembler {
 
 // Request frame for cmd (JK_CMD_...); returns its length (20)
 size_t jkBuildCommand(uint8_t cmd, uint8_t out[20]);
+// Writes a 32-bit setting of the JK02 layouts. The device doesn't answer: ask for its settings to see the result.
+size_t jkBuildWrite(uint8_t reg, uint32_t value, uint8_t out[20]);
 // Layout of a cell info frame. hwMajor from the info frame (0 if unknown).
 // sure: the values themselves show the layout, it isn't only guessed from hwMajor.
 JkProto jkDetect(const uint8_t* frame, int hwMajor, bool& sure);

@@ -1,5 +1,5 @@
 // Reads up to eight JK (Jikong) active balancers over Bluetooth and shows them on a web page.
-// It only reads: it never writes a setting to a balancer.
+// It writes two settings, only when asked to on the page: balancing on or off, and the number of cells.
 
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -20,6 +20,11 @@ static const uint32_t ASK_AGAIN_MS = 5000;  // Connected, but no cell voltages: 
 static const uint32_t RETRY_MIN_MS = 2000;
 static const uint32_t RETRY_MAX_MS = 30000;
 static const uint32_t SCAN_MS = 15000;
+
+static const uint8_t REG_CELL_COUNT = 0x1C;
+static const uint8_t REG_BALANCING = 0x1F;
+
+enum class WriteState : uint8_t { None, Wanted, Accepted, Refused };
 
 struct Device {
   bool used;
@@ -50,11 +55,15 @@ struct Device {
   uint32_t connected_ms;
   uint32_t last_data_ms;
   uint32_t last_cells_ms;
+  uint32_t settings_count;   // How many times its settings came in
   uint32_t interval_ms;      // Between the last two sets of cell voltages
   uint32_t max_interval_ms;  // The longest one since the page was reset, lost connections included
   uint32_t frames;
   uint32_t bad_frames;
   uint32_t disconnects;
+  WriteState write_state;
+  uint8_t write_reg;
+  uint32_t write_value;
   const char* problem;  // Why the last connection failed or ended, for the web page
   int problem_code;
 };
@@ -211,6 +220,9 @@ static void handle_frame(Device& d, uint32_t now) {  // With the lock held
     jkParseInfo(f, d.info);
     return;
   }
+  if (raw_index == 1) {
+    d.settings_count++;
+  }
   if (raw_index == 2) {
     if (!d.layout_sure) {
       d.layout = jkDetect(f, d.info.hwMajor, d.layout_sure);
@@ -238,6 +250,50 @@ static void ask(Device& d, uint8_t command) {
   if (d.characteristic) {
     d.characteristic->writeValue(request, size, false);
   }
+}
+
+// These registers are known for the JK02 layouts only
+static bool can_write(const Device& d) {
+  return d.connected && d.settings.valid && d.layout_sure &&
+         (d.layout == JkProto::JK02_24S || d.layout == JkProto::JK02_32S) && jkIsBalancerModel(d.info.model) == 1;
+}
+
+// Writes the setting, then reads the settings back: a balancer silently ignores what it doesn't accept
+static void write_setting(int index) {
+  Device& d = devices[index];
+  uint8_t reg;
+  uint32_t value;
+  {
+    Lock lock;
+    reg = d.write_reg;
+    value = d.write_value;
+  }
+  uint8_t request[20];
+  const size_t size = jkBuildWrite(reg, value, request);
+  bool accepted = false;
+  if (d.characteristic && d.characteristic->writeValue(request, size, false)) {
+    for (int attempt = 0; attempt < 3 && !accepted && d.client->isConnected(); attempt++) {
+      vTaskDelay(pdMS_TO_TICKS(500));
+      uint32_t before;
+      {
+        Lock lock;
+        before = d.settings_count;
+      }
+      ask(d, JK_CMD_CELL_INFO);
+      for (int wait = 0; wait < 20 && !accepted; wait++) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+        Lock lock;
+        if (d.settings_count != before) {
+          accepted = reg == REG_CELL_COUNT ? (uint32_t)d.settings.cellCount == value
+                                           : (uint32_t)d.settings.balanceEnabled == value;
+          break;
+        }
+      }
+    }
+  }
+  Serial.printf("[%d] setting 0x%02X = %u: %s\n", index + 1, reg, (unsigned)value, accepted ? "accepted" : "refused");
+  Lock lock;
+  d.write_state = accepted ? WriteState::Accepted : WriteState::Refused;
 }
 
 static bool connect_device(int index) {
@@ -335,6 +391,9 @@ static void run_device(int index) {
     Lock lock;
     d.connected = false;
     d.disconnects++;
+    if (d.write_state == WriteState::Wanted) {
+      d.write_state = WriteState::Refused;
+    }
     return;
   }
   if (!d.connected) {
@@ -350,6 +409,11 @@ static void run_device(int index) {
       d.next_try_ms = millis() + d.retry_ms;
       d.retry_ms = min(d.retry_ms * 2, RETRY_MAX_MS);
     }
+    return;
+  }
+
+  if (d.write_state == WriteState::Wanted) {
+    write_setting(index);
     return;
   }
 
@@ -449,6 +513,9 @@ static void append_device(String& out, int index, const Device& d, uint32_t now)
            ",\"max\":" + number(d.settings.maxBalanceA, 2) +
            ",\"on\":" + (d.settings.balanceEnabled ? "true" : "false") + "}";
   }
+  static const char* const write_states[] = {"", "busy", "ok", "refused"};
+  out +=
+      ",\"can\":" + String(can_write(d) ? "true" : "false") + ",\"write\":\"" + write_states[(int)d.write_state] + "\"";
   if (d.have_cells) {
     const JkCells& c = d.cells;
     out += ",\"age\":" + String(now - d.last_cells_ms) + ",\"balanceA\":" + number(c.balanceA, 3) +
@@ -556,6 +623,43 @@ static void remove_device() {
   server.send(200, "text/plain", "ok");
 }
 
+static int want_setting(int index, const String& addr, const String& what, int value) {
+  if (index < 0 || index >= MAX_DEVICES) {
+    return 404;
+  }
+  Lock lock;
+  Device& d = devices[index];
+  char own[18];
+  addr_text(d.addr, own);
+  if (!d.used || d.remove || addr != own) {  // The page may be out of date
+    return 404;
+  }
+  if (!can_write(d) || d.write_state == WriteState::Wanted) {
+    return 409;
+  }
+  if (what == "balancing" && (value == 0 || value == 1)) {
+    d.write_reg = REG_BALANCING;
+  } else if (what == "cells" && value >= 2 && value <= 24) {
+    if (d.settings.balanceEnabled) {
+      return 409;  // Not while it moves energy between the cells it knows
+    }
+    d.write_reg = REG_CELL_COUNT;
+  } else {
+    return 400;
+  }
+  d.write_value = value;
+  d.write_state = WriteState::Wanted;
+  return 200;
+}
+
+static void set_setting() {
+  const bool complete = server.hasArg("i") && server.hasArg("value");
+  const int status = complete ? want_setting(server.arg("i").toInt(), server.arg("addr"), server.arg("what"),
+                                             server.arg("value").toInt())
+                              : 400;
+  server.send(status, "text/plain", "");
+}
+
 static void reset_counters() {
   {
     Lock lock;
@@ -639,6 +743,7 @@ void setup() {
   });
   server.on("/api/add", HTTP_POST, add_device);
   server.on("/api/remove", HTTP_POST, remove_device);
+  server.on("/api/set", HTTP_POST, set_setting);
   server.on("/api/reset", HTTP_POST, reset_counters);
   server.begin();
 

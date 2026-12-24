@@ -1,4 +1,4 @@
-// From https://github.com/Giddy-Up224/CYD-JK-BMS-Display-BLE, without everything that writes to the device.
+// From https://github.com/Giddy-Up224/CYD-JK-BMS-Display-BLE, changed: writes go through jkBuildWrite only.
 //
 // MIT License
 //
@@ -117,6 +117,10 @@ static size_t request(uint8_t reg, uint8_t len, uint32_t value, uint8_t out[20])
 
 size_t jkBuildCommand(uint8_t cmd, uint8_t out[20]) {
   return request(cmd, 0, 0, out);
+}
+
+size_t jkBuildWrite(uint8_t reg, uint32_t value, uint8_t out[20]) {
+  return request(reg, 4, value, out);
 }
 
 // --- Device info (same in every layout)
