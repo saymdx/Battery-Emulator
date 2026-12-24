@@ -42,6 +42,8 @@ const int JK_SETTINGS_COUNT = sizeof(JK_SETTINGS) / sizeof(JK_SETTINGS[0]);
 
 bool user_selected_jk_can = false;
 bool user_selected_jk_trust_meter = false;
+bool user_selected_jk_charger = false;
+float user_selected_jk_leveler_A = 1;
 static JkConfig user_config;
 
 // Anything but NMC gets the lower voltages of LFP: the other way round would overcharge it
@@ -77,6 +79,9 @@ void jk_load_settings(BatteryEmulatorSettingsStore& settings) {
   }
   user_selected_jk_can = settings.getUInt("JKLINK", 0) == 1;
   user_selected_jk_trust_meter = settings.getBool("JKTRUST", false);
+  user_selected_jk_charger = settings.getBool("JKLEVCH", false);
+  const uint32_t deciamps = settings.getUInt("JKLEVA", 10);
+  user_selected_jk_leveler_A = deciamps >= 1 && deciamps <= 1000 ? deciamps / 10.0f : 1;
 }
 
 String jk_setting_value(const String& var, BatteryEmulatorSettingsStore& settings) {
@@ -326,6 +331,7 @@ void JkBalancerBattery::update_values() {
     discharged_Wh -= moved_Ah * V;
     discharged_Ah -= moved_Ah;
   }
+  compare_groups(now);
   publish(now);
   raise_events();
   if (in.complete) {
@@ -398,6 +404,16 @@ void JkBalancerBattery::raise_events() {
   show(EVENT_JK_BALANCER_SILENT,
        balancer_count > 0 && silent_balancer != 0 && (!in.complete || in.silent_ms > INTERVAL_10_S), silent_balancer);
   show(EVENT_JK_NO_TEMPERATURE, in.complete && temperature_missing, 0);
+
+  float Ah[JK_BALANCERS];
+  int uneven = 0, stop = 0;
+  const bool known = level_plan(places, Ah);
+  for (int i = JK_BALANCERS - 1; i >= 0; i--) {
+    uneven = known && Ah[i] > 0 && leveling_ms[i] == 0 ? i + 1 : uneven;
+    stop = level_stop[i] != LevelStop::None ? i + 1 : stop;
+  }
+  show(EVENT_JK_GROUPS_UNEVEN, uneven != 0, uneven);
+  show(EVENT_JK_LEVELER_OFF, stop != 0, stop);
 }
 
 bool JkBalancerBattery::contactors_must_open() {
@@ -407,6 +423,165 @@ bool JkBalancerBattery::contactors_must_open() {
     return false;  // The user charges a battery that is too low, with a small current and for a limited time
   }
   return open != JkOpen::None;
+}
+
+// ── Evening out the groups, which the user does by hand ──
+
+bool JkBalancerBattery::level_plan(const JkPlace* all, float* Ah) const {
+  bool there[JK_BALANCERS];
+  float level[JK_BALANCERS];
+  int count = 0;
+  bool known = true;
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    there[i] = all[i].used && all[i].compared;
+    level[i] = all[i].level / 100.0f;
+    known = known && (!all[i].used || all[i].compared);
+    count += all[i].used;
+  }
+  jk_level_plan(there, level, user_selected_jk_charger, logic.config.capacity_Ah, Ah);
+  return known && count > 1;
+}
+
+bool JkBalancerBattery::leveling() const {
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    if (leveling_ms[i] != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void JkBalancerBattery::compare_groups(uint32_t now) {
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    level_stop[i] = LevelStop::None;
+    if (!places[i].used) {
+      leveling_ms[i] = 0;
+    }
+    const uint32_t since = leveling_ms[i];
+    if (since == 0) {
+      continue;
+    }
+    if (now - since < 0x80000000 && (now - since) / 3600000.0f * user_selected_jk_leveler_A >= leveling_Ah[i]) {
+      level_stop[i] = LevelStop::Time;
+    }
+    for (int c = 0; c < JK_CELLS; c++) {
+      const float V = readings[i].mV[c] / 1000.0f;
+      if ((readings[i].seen >> c & 1) && (user_selected_jk_charger ? V >= logic.config.full_V : V <= logic.config.v5)) {
+        level_stop[i] = LevelStop::Voltage;
+      }
+    }
+  }
+  if (leveling() || calibrating_ms != 0) {
+    return;  // Nothing to compare while something hangs on one of them
+  }
+  uint8_t cells[JK_BALANCERS];
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    cells[i] = places[i].used ? places[i].cells : 0;
+  }
+  if (cell_count > MAX_AMOUNT_CELLS ||
+      !levels.update(logic.config, in, datalayer.battery.status.cell_voltages_mV, cells)) {
+    return;
+  }
+  bool changed = false;
+  {
+    JkLock lock(jk_balancers.mutex);
+    for (int i = 0; i < JK_BALANCERS; i++) {
+      JkPlace& p = jk_balancers.places[i];
+      if (!p.used || !cells[i]) {
+        continue;
+      }
+      const int16_t level = (int16_t)lroundf(levels.levels()[i] * 100);
+      changed = changed || !p.compared || abs(p.level - level) >= 20;
+    }
+    for (int i = 0; changed && i < JK_BALANCERS; i++) {
+      JkPlace& p = jk_balancers.places[i];
+      if (p.used && cells[i]) {
+        p.compared = 1;
+        p.level = (int16_t)lroundf(levels.levels()[i] * 100);
+        places[i].compared = 1;
+        places[i].level = p.level;
+      }
+    }
+  }
+  if (changed) {
+    jk_save_places();
+  }
+}
+
+const char* JkBalancerBattery::user_levels(int index, bool on) {
+  if (index < 0 || index >= JK_BALANCERS) {
+    return "Немає такого балансира";
+  }
+  const uint32_t now = millis();
+  if (on) {
+    JkPlace all[JK_BALANCERS];
+    {
+      JkLock lock(jk_balancers.mutex);
+      memcpy(all, jk_balancers.places, sizeof(all));
+    }
+    float Ah[JK_BALANCERS];
+    if (!level_plan(all, Ah) || Ah[index] <= 0) {
+      return "Цю групу вирівнювати не потрібно";
+    }
+    if (leveling_ms[index] == 0) {
+      leveling_Ah[index] = Ah[index];
+      leveling_ms[index] = now ? now : 1;
+    }
+    return nullptr;
+  }
+  const uint32_t since = leveling_ms[index];
+  if (since == 0) {
+    return nullptr;
+  }
+  // Counted by the time it was on. How it really went shows at the next full charge.
+  const float moved_Ah = (now - since) / 3600000.0f * user_selected_jk_leveler_A;
+  const float moved =
+      (moved_Ah < leveling_Ah[index] ? moved_Ah : leveling_Ah[index]) / logic.config.capacity_Ah * 10000;
+  {
+    JkLock lock(jk_balancers.mutex);
+    jk_balancers.places[index].level += (int16_t)lroundf(user_selected_jk_charger ? moved : -moved);
+  }
+  leveling_ms[index] = 0;
+  jk_save_places();
+  return nullptr;
+}
+
+const char* JkBalancerBattery::user_sets_leveler(bool charger, float amps) {
+  if (!(amps >= 0.1f && amps <= 100)) {
+    return "Струм має бути від 0,1 до 100 А";
+  }
+  user_selected_jk_charger = charger;
+  user_selected_jk_leveler_A = lroundf(amps * 10) / 10.0f;
+  BatteryEmulatorSettingsStore settings;
+  settings.saveBool("JKLEVCH", charger);
+  settings.saveUInt("JKLEVA", (uint32_t)lroundf(amps * 10));
+  return nullptr;
+}
+
+String JkBalancerBattery::advice() {
+  JkPlace all[JK_BALANCERS];
+  {
+    JkLock lock(jk_balancers.mutex);
+    memcpy(all, jk_balancers.places, sizeof(all));
+  }
+  float Ah[JK_BALANCERS];
+  const bool known = level_plan(all, Ah);
+  String off, uneven;
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    char name[8];
+    jk_place_name(i, name, sizeof(name));
+    if (level_stop[i] != LevelStop::None) {
+      off += String(off.length() ? ", " : "") + name;
+    } else if (known && Ah[i] > 0 && leveling_ms[i] == 0) {
+      uneven += String(uneven.length() ? ", " : "") + name;
+    }
+  }
+  if (off.length()) {
+    return String(user_selected_jk_charger ? "Вимкніть зарядний: " : "Вимкніть розрядник: ") + off;
+  }
+  return uneven.length()
+             ? String(user_selected_jk_charger ? "Варто підзарядити групи: " : "Варто підрозрядити групи: ") + uneven
+             : String();
 }
 
 // ── Comparison with a multimeter ──
@@ -633,6 +808,10 @@ String JkBalancerBattery::status_json() {
   json += ",\"cycles\":" + String(discharged_Ah / logic.config.capacity_Ah, 1);
   json += ",\"cal\":" + String(calibrating ? (CALIBRATION_MAX_MS - (now - calibrating)) / 1000 : 0) +
           ",\"trust\":" + yes(user_selected_jk_trust_meter);
+  float Ah[JK_BALANCERS];
+  const bool compared = level_plan(all, Ah);
+  json += ",\"lev\":{\"known\":" + String(yes(compared)) + ",\"ch\":" + yes(user_selected_jk_charger) +
+          ",\"A\":" + String(user_selected_jk_leveler_A, 1) + "}";
   json += ",\"searching\":" + String(yes(searching)) + ",\"result\":" + quoted(result) + ",\"list\":[";
   bool first = true;
   for (int i = 0; i < JK_BALANCERS; i++) {
@@ -659,6 +838,12 @@ String JkBalancerBattery::status_json() {
     }
     if (r.has_temperature) {
       json += ",\"t\":" + String(r.temperature_dC / 10.0f, 1);
+    }
+    if (compared) {
+      json += ",\"lvAh\":" + String(leveling_ms[i] ? leveling_Ah[i] : Ah[i], 2);
+      if (leveling_ms[i]) {
+        json += ",\"lvS\":" + String((now - leveling_ms[i]) / 1000) + ",\"lvOff\":" + String((int)level_stop[i]);
+      }
     }
     json += ",\"balA\":" + String(r.balance_mA / 1000.0f, 2);
     const float ratio = correction(all, i);

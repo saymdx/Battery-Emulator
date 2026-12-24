@@ -198,6 +198,9 @@ class Battery {
      [["JK-01",16,1,21.5],...] with the name, number of cells, whether it is heard now, and the temperature or null.
      In the order of the cells. Empty: one group, nothing to show. */
   virtual String cell_groups_json() { return String(); }
+
+  /* What the user should do for this battery, for the main page. Empty: nothing. */
+  virtual String advice() { return String(); }
 #endif  // SMALL_FLASH_DEVICE
 
   // False for an integration that does not read the temperature: 0 °C is then no reading

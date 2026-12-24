@@ -38,12 +38,14 @@ void jk_place_name(int index, char* out, unsigned size) {
 
 static void put_into(int place, const JkFound& entry) {  // With the lock held
   JkPlace& p = jk_balancers.places[place];
-  const uint8_t cells = p.cells;
+  const JkPlace old = p;  // The cells stay the same, and so does how full they are
   p = JkPlace{};
   memcpy(p.address, entry.address, 6);
   p.address_type = entry.address_type;
   p.used = 1;
-  p.cells = cells;
+  p.cells = old.cells;
+  p.compared = old.compared;
+  p.level = old.level;
   jk_balancers.readings[place] = JkReading{};
   strncpy(jk_balancers.readings[place].name, entry.name, sizeof(entry.name) - 1);
 }

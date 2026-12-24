@@ -9,6 +9,7 @@
 #include "../communication/nvm/comm_nvm.h"
 #include "Battery.h"
 #include "JK-BALANCERS.h"
+#include "JK-LEVELS.h"
 #include "JK-LOGIC.h"
 
 /* A battery of groups of cells in series, each with a JK active balancer (JK-DZ11, JK-DZ08) that measures them. The
@@ -65,6 +66,11 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   void user_forgets_measurements();
   String status_json();
   String cell_groups_json() override;
+  String advice() override;
+  // The user has switched the discharger or the charger on this group on or off. nullptr when taken, otherwise why not.
+  const char* user_levels(int index, bool on);
+  bool leveling() const;
+  static const char* user_sets_leveler(bool charger, float amps);
 
  private:
   void read_balancers(uint32_t now);
@@ -72,6 +78,9 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   void keep_soc(uint32_t now);
   void raise_events();
   float correction(const JkPlace* places, int index) const;
+  void compare_groups(uint32_t now);
+  // What is to be done with each group, Ah. False: not all of them have been compared yet.
+  bool level_plan(const JkPlace* places, float* Ah) const;
 
   JkHtmlRenderer renderer;
   JkLogic logic;
@@ -90,6 +99,12 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   bool temperature_known = false;
   bool temperature_missing = false;
 
+  enum class LevelStop : uint8_t { None, Time, Voltage };
+  JkLevels levels;
+  volatile uint32_t leveling_ms[JK_BALANCERS] = {};  // The device is on this group since then, 0 = isn't
+  float leveling_Ah[JK_BALANCERS] = {};              // For so much
+  LevelStop level_stop[JK_BALANCERS] = {};           // Why it has to be switched off now
+
   float charged_Wh = 0;
   float discharged_Wh = 0;
   float discharged_Ah = 0;
@@ -106,5 +121,8 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
 };
 
 extern bool user_selected_jk_trust_meter;
+// What the user evens out the groups with
+extern bool user_selected_jk_charger;  // Otherwise a discharger
+extern float user_selected_jk_leveler_A;
 #endif  // SMALL_FLASH_DEVICE
 #endif

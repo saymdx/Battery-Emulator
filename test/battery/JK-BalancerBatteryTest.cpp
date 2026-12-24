@@ -27,6 +27,8 @@ class JkBalancerBatteryTest : public ::testing::Test {
     jk_balancers.wanted = JkWanted{};
     user_selected_jk_can = false;
     user_selected_jk_trust_meter = false;
+    user_selected_jk_charger = false;
+    user_selected_jk_leveler_A = 1;
     user_selected_battery_chemistry = battery_chemistry_enum::LFP;
     user_selected_battery_type = BatteryType::JkBalancers;
     user_selected_inverter_offgrid = true;
@@ -66,7 +68,7 @@ class JkBalancerBatteryTest : public ::testing::Test {
           r.heard_ms = now;
           r.seen = (1UL << talks[i]) - 1;
           for (int c = 0; c < talks[i]; c++) {
-            r.mV[c] = mV;
+            r.mV[c] = mV - lower[i];
           }
           r.has_temperature = true;
           r.temperature_dC = 200 + i * 10;
@@ -77,6 +79,7 @@ class JkBalancerBatteryTest : public ::testing::Test {
   }
   uint64_t now = 0;
   uint16_t mV = 3300;
+  uint16_t lower[JK_BALANCERS] = {};
   int talks[JK_BALANCERS] = {};
   JkBalancerBattery* jk = nullptr;
 };
@@ -284,4 +287,77 @@ TEST_F(JkBalancerBatteryTest, BalancersChangeNumbers) {
   EXPECT_EQ(jk_balancers.places[4].address[0], 51);
   EXPECT_FALSE(jk_move_balancer(0, 1));  // Nothing there
   EXPECT_FALSE(jk_move_balancer(1, 8));
+}
+
+TEST_F(JkBalancerBatteryTest, GroupsAreComparedWhenFull) {
+  jk_balancers.places[0].compared = jk_balancers.places[1].compared = 0;
+  second(100);
+  EXPECT_EQ(jk->advice().length(), 0u);
+  EXPECT_NE(std::string(jk->status_json().c_str()).find("\"known\":false"), std::string::npos);
+  EXPECT_NE(jk->user_levels(0, true), nullptr);
+  lower[1] = 170;  // 3.38 V while the first group is at 3.55 V
+  for (mV = 3400; mV < 3552; mV += 10) {
+    second(5);
+  }
+  mV = 3552;
+  second(5);
+  EXPECT_EQ(jk_balancers.places[0].compared, 1);
+  const float apart = (jk_balancers.places[0].level - jk_balancers.places[1].level) / 100.0f;
+  EXPECT_GT(apart, 4);
+  EXPECT_LT(apart, 7);
+  EXPECT_NE(std::string(jk->advice().c_str()).find("JK-01"), std::string::npos);
+  EXPECT_EQ(get_event_pointer(EVENT_JK_GROUPS_UNEVEN)->data, 1);
+
+  // A lagging group, by the charger
+  EXPECT_EQ(JkBalancerBattery::user_sets_leveler(true, 2), nullptr);
+  EXPECT_NE(std::string(jk->advice().c_str()).find("JK-02"), std::string::npos);
+  EXPECT_NE(JkBalancerBattery::user_sets_leveler(true, 0), nullptr);
+
+  // Discharging: half the time takes away half of it
+  EXPECT_EQ(JkBalancerBattery::user_sets_leveler(false, 2), nullptr);
+  mV = 3330;
+  lower[1] = 0;
+  EXPECT_EQ(jk->user_levels(0, true), nullptr);
+  EXPECT_NE(jk->user_levels(1, true), nullptr);
+  second((int)(apart / 2 / 2 * 3600));
+  EXPECT_EQ(get_event_pointer(EVENT_JK_LEVELER_OFF)->occurences, 0);
+  EXPECT_EQ(jk->user_levels(0, false), nullptr);
+  EXPECT_NEAR((jk_balancers.places[0].level - jk_balancers.places[1].level) / 100.0f, apart / 2, 0.1);
+
+  // Then the rest, and on until it is switched off
+  EXPECT_EQ(jk->user_levels(0, true), nullptr);
+  second((int)(apart / 2 / 2 * 3600) + 60);
+  EXPECT_EQ(get_event_pointer(EVENT_JK_LEVELER_OFF)->data, 1);
+  EXPECT_NE(std::string(jk->advice().c_str()).find("Вимкніть"), std::string::npos);
+  EXPECT_EQ(jk->user_levels(0, false), nullptr);
+  second(2);
+  EXPECT_EQ(jk->advice().length(), 0u);
+}
+
+TEST_F(JkBalancerBatteryTest, LevelerGoesOffAtALowCell) {
+  jk_balancers.places[0].compared = jk_balancers.places[1].compared = 1;
+  jk_balancers.places[0].level = 10000;
+  jk_balancers.places[1].level = 9500;
+  second(100);
+  EXPECT_EQ(jk->user_levels(0, true), nullptr);
+  second(5);
+  EXPECT_EQ(jk->advice().length(), 0u);
+  mV = 2990;
+  second(2);
+  EXPECT_NE(std::string(jk->advice().c_str()).find("Вимкніть"), std::string::npos);
+}
+
+TEST(JkLevelsTest, DifferentGroupsGetDifferentAmounts) {
+  const bool there[8] = {true, true, true, false, false, false, false, false};
+  const float level[8] = {99, 95, 98.5f, 0, 0, 0, 0, 0};
+  float Ah[8];
+  jk_level_plan(there, level, false, 200, Ah);
+  EXPECT_NEAR(Ah[0], 8, 0.01);
+  EXPECT_EQ(Ah[1], 0);
+  EXPECT_NEAR(Ah[2], 7, 0.01);
+  EXPECT_EQ(Ah[3], 0);
+  jk_level_plan(there, level, true, 200, Ah);
+  EXPECT_EQ(Ah[0], 0);
+  EXPECT_NEAR(Ah[1], 8, 0.01);
+  EXPECT_EQ(Ah[2], 0);  // Half a percent isn't worth it
 }

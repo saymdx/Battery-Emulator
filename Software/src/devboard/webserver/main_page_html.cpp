@@ -452,6 +452,14 @@ static void render_battery_card(CheckedHtml& content, const BatteryCardView& v, 
   }
   if (pack_number == 1) {
     append_bms_status(content);
+#ifndef SMALL_FLASH_DEVICE
+    if (battery) {
+      const String advice = battery->advice();
+      if (advice.length() > 0) {
+        content += "<a class=adv href='/jk'>" + advice + "</a>";
+      }
+    }
+#endif  // SMALL_FLASH_DEVICE
   }
   content += "<p>";
   content += battery_activity(v.current_dA);
@@ -793,7 +801,7 @@ static const char main_page_head[] =
     INDEX_HTML_NAV_LINK R"html(<style>body{max-width:940px;padding:8px 12px 12px;box-sizing:border-box}
 #pg{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'sup' 'note' 'top' 'act' 'bat' 'st' 'nav' 'inf' 'ab'}
 #live{display:contents}#live>*{transition:opacity .2s;-webkit-tap-highlight-color:transparent}#live.dim>*{opacity:.5}
-#pg span{color:var(--k7);font-size:14px;line-height:17px}#pg i{font-style:normal}#pg .bad,#pg .bad b,#pg .bad span{color:var(--k19)}
+#pg span{color:var(--k7);font-size:14px;line-height:17px}#pg i{font-style:normal}#pg .adv{display:block;color:var(--k11);font-size:15px;line-height:20px;padding:8px 0}#pg .bad,#pg .bad b,#pg .bad span{color:var(--k19)}
 .sup{grid-area:sup;min-height:44px;margin-bottom:6px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-size:19px}
 #pg .sup span{font-size:16px}
 #note{grid-area:note;color:var(--k20);font-weight:700;padding:0 0 10px}

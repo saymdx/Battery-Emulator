@@ -293,6 +293,8 @@ void init_events(void) {
   events.entries[EVENT_JK_BALANCER_SILENT].level = EVENT_LEVEL_WARNING;
   events.entries[EVENT_JK_NO_TEMPERATURE].level = EVENT_LEVEL_WARNING;
   events.entries[EVENT_CURRENT_SENSOR_MISSING].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_JK_GROUPS_UNEVEN].level = EVENT_LEVEL_INFO;
+  events.entries[EVENT_JK_LEVELER_OFF].level = EVENT_LEVEL_WARNING;
 }
 
 void set_event(EVENTS_ENUM_TYPE event, int16_t data) {
@@ -620,6 +622,10 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
       return "A JK balancer is silent or sees another number of cells than set. Its number is in the data column.";
     case EVENT_JK_NO_TEMPERATURE:
       return "A JK balancer has no temperature sensor.";
+    case EVENT_JK_GROUPS_UNEVEN:
+      return "The groups of cells are not equally full. The Balancers page tells what to do.";
+    case EVENT_JK_LEVELER_OFF:
+      return "Switch off the discharger or charger on a group of cells. Its number is in the data column.";
     case EVENT_CURRENT_SENSOR_MISSING:
       return "The current sensor is silent or reports a fault. Check its power and CAN wiring!";
 #endif  // SMALL_FLASH_DEVICE

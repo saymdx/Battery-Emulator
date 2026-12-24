@@ -15,9 +15,10 @@ struct JkPlace {
   uint8_t address[6];  // Bluetooth
   uint8_t address_type;
   uint8_t used;
-  uint8_t cells;  // How many it has to see. 0: not entered yet, the contactors stay open
-  uint8_t reserved[3];
-  float ratio;  // What a multimeter showed over what the balancer said, 0: not measured
+  uint8_t cells;     // How many it has to see. 0: not entered yet, the contactors stay open
+  uint8_t compared;  // The group was compared with the others when the battery was full...
+  int16_t level;     // ...and was this full, hundredths of a percent
+  float ratio;       // What a multimeter showed over what the balancer said, 0: not measured
 };
 
 struct JkReading {

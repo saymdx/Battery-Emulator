@@ -456,6 +456,8 @@ Cell voltage difference stayed too high. Contactors opened until restart. Inspec
 Battery too cold or too warm for full current. It is allowed less until that changes.|Батарея надто холодна або надто тепла для повного струму. Поки це так, дозволено менше.
 JK balancers: the contactors stay open. The reason is on the Balancers page.|JK балансири: контактори розімкнені. Причина на сторінці «Балансири».
 A JK balancer is silent or sees another number of cells than set. Its number is in the data column.|Балансир JK мовчить або бачить не стільки комірок, скільки задано. Його номер у стовпці даних.
+The groups of cells are not equally full. The Balancers page tells what to do.|Групи комірок заряджені неоднаково. Що зробити, написано на сторінці «Балансири».
+Switch off the discharger or charger on a group of cells. Its number is in the data column.|Вимкніть розрядник або зарядний на групі комірок. Її номер у стовпці даних.
 A JK balancer has no temperature sensor.|Балансир JK не має датчика температури.
 The current sensor is silent or reports a fault. Check its power and CAN wiring!|Датчик струму мовчить або повідомляє про несправність. Перевірте його живлення й CAN!
 Inverter not sending messages via CAN. Check wiring!|Інвертор не надсилає даних по CAN. Перевірте дроти!

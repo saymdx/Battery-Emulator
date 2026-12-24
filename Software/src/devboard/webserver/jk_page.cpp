@@ -31,6 +31,7 @@ static const char PAGE[] PROGMEM = INDEX_HTML_HEADER HELP_SCRIPT INDEX_HTML_SUBP
 <button class='wide go' id=find onclick="act('search')">Знайти балансири</button><div id=found></div>
 <p class=why id=res></p></div>
 <div class=settings-card><h3>Комірки</h3><div id=cells></div></div>
+<div class=settings-card><h3>Вирівнювання груп</h3><div id=lev></div></div>
 <div class=settings-card><h3>Калібрування мультиметром</h3>
 <p class=why>Виміряйте мультиметром напругу кожної групи на крайніх комірках і впишіть її. Струму через батарею бути не повинно, балансування на цей час вимикається саме. Поправка діє на платі, у балансир нічого не записується.</p>
 <div id=cal></div></div>
@@ -49,7 +50,24 @@ function put(id,h){var e=$(id);if(e.dataset.h!==h&&!e.contains(document.activeEl
 function row(a,b,c){return '<span>'+a+'</span><b'+(c?' class=bad':'')+'>'+b+'</b>'}
 function pad(n){return 'JK-0'+n}
 function why(j,k,t){var w=W[j[k]];if(t<100)w=(w?w+'; ':'')+'температура: до '+t+' %';return w}
-function show(j){
+function tm(h){var m=Math.max(5,Math.round(h*12)*5);return (m>=60?Math.floor(m/60)+' год ':'')+(m%60?m%60+' хв':'')}
+function dev(){$('lev').dataset.h='';var a=parseFloat($('lvA').value.replace(',','.'));if(a)act('leveler','&n='+(+$('lvD').value+1)+'&v='+a)}
+function level(j){
+var L=j.lev,h='',todo=[],rest=[],D=L.ch?'зарядний':'розрядник',W=0,cap=0;
+j.list.forEach(function(b){var V=0;b.v.forEach(function(x){V+=x/1000});W=Math.max(W,V);(b.lvAh>0?todo:rest).push(b)});
+if(!L.known)h='<p class=why>'+(j.list.length<2?'Потрібно хоча б дві групи.':'Ще збираю дані. Групи порівнюються, коли батарея зарядиться майже повністю.')+'</p>';
+else if(!todo.length)h='<p class=why>Групи заряджені однаково, робити нічого не треба.</p>';
+todo.forEach(function(b){var t=b.lvAh/L.A,on=b.lvS!=null,s;
+if(!on)s=(L.ch?'підзарядіть':'розрядіть')+' на <b>'+b.lvAh.toFixed(1)+' А·год</b>, це '+tm(t);
+else if(b.lvOff)s='<span class=bad><b>Вимкніть '+D+'</b>: '+(b.lvOff==1?'час вийшов':'напруга комірки '+(L.ch?'завелика':'замала'))+'</span>';
+else s=D+' працює, лишилося '+tm(t-b.lvS/3600);
+h+='<div class=bl><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>'+pad(b.n)+'</b> '+s+'</span><button class="'+(on?'red':'go')+'" onclick="act(\'level\',\'&n='+b.n+'&v='+(on?0:1)+'\')">'+(on?'Завершити':'Почати')+'</button></div>'+(on||!b.want?'':'<small>'+(L.ch?'Напруга зарядного не вище '+(b.want*(j.lfp?3.65:4.2)).toFixed(1):'Напруга зупинки на розряднику '+(b.want*(j.lfp?3:3.5)).toFixed(0))+' В</small>')+'</div>'});
+if(L.known&&rest.length==1&&todo.length>1&&!todo.some(function(b){return b.lvS!=null})){var m=Math.min.apply(0,todo.map(function(b){return b.lvAh}));h+='<p class=why>Швидше інакше: '+(L.ch?'розрядити':'підзарядити')+' лише <b>'+pad(rest[0].n)+'</b> приблизно на '+m.toFixed(1)+' А·год '+(L.ch?'розрядником':'зарядним')+'. Тоді виберіть його нижче.</p>'}
+if(todo.length)h+='<p class=why>Під’єднуйте прилад до силових клем групи через запобіжник, коли контактори розімкнені. Увімкнули його – натисніть «Почати», вимкнули – «Завершити». Чи вистачило, покаже наступний повний заряд.</p>';
+h+='<div class=bl><div class=r style="align-items:center"><span>Чим вирівнюємо</span><select id=lvD onchange="dev()"><option value=0'+(L.ch?'':' selected')+'>Розрядник</option><option value=1'+(L.ch?' selected':'')+'>Зарядний</option></select><span>Його струм, А</span><input id=lvA type=text inputmode=decimal style="width:92px" value="'+L.A+'" onchange="dev()"></div>';
+if(!L.ch&&W){cap=Math.floor(1000/W)/10;h+='<small'+(L.A*W>120?' class=bad':'')+'>Це до '+Math.round(L.A*W)+' Вт.'+(L.A*W>120?' Для приладу на 150 Вт забагато, поставте до '+cap+' А.':'')+'</small>'}
+put('lev',h+'</div>')}
+function show(j){level(j);
 var dt=j.max-j.min,h='<div class=r>';
 if(j.ready)h+=row('SOC',j.soc.toFixed(1)+' %')+row('Напруга',j.V.toFixed(1)+' В')+row('Струм',j.sensor?(j.sensorOk?j.A.toFixed(1)+' А':'датчик мовчить'):'немає датчика',j.sensor&&!j.sensorOk)+row('Комірки',j.min.toFixed(3)+' – '+j.max.toFixed(3)+' В')+row('Різниця',Math.round(dt*1000)+' мВ')+row('Циклів',j.cycles.toFixed(1));
 h+=row('Дозволений заряд',j.chA.toFixed(1)+' А')+row('Дозволений розряд',j.dsA.toFixed(1)+' А');
@@ -107,9 +125,12 @@ static const char* run_action(JkBalancerBattery& jk, const String& action, int i
   }
   const bool exists = index >= 0 && index < JK_BALANCERS;
   if ((action == "remove" || action == "replace" || action == "move" || action == "cells" || action == "address" ||
-       action == "measured") &&
+       action == "measured" || action == "level") &&
       !exists) {
     return "Немає такого балансира";
+  }
+  if (action == "move" && jk.leveling()) {
+    return "Спершу натисніть «Завершити» біля групи, що вирівнюється";
   }
   if (action == "search") {
     JkLock lock(jk_balancers.mutex);
@@ -155,6 +176,13 @@ static const char* run_action(JkBalancerBattery& jk, const String& action, int i
     jk.user_calibrates(value == "1");
   } else if (action == "measured") {
     return jk.user_measured(index, value.toFloat());
+  } else if (action == "level") {
+    return jk.user_levels(index, value == "1");
+  } else if (action == "leveler") {  // The index is 0 for a discharger, 1 for a charger
+    if (jk.leveling()) {
+      return "Спершу натисніть «Завершити» біля групи, що вирівнюється";
+    }
+    return JkBalancerBattery::user_sets_leveler(index == 1, value.toFloat());
   } else if (action == "forget") {
     jk.user_forgets_measurements();
   } else if (action == "trust") {

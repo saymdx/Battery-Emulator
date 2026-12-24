@@ -19,7 +19,7 @@
 // uk.js shows the pages in Ukrainian. It is loaded ahead of the body, so the English is replaced
 // before it is painted. Raise UI_VERSION when uk.js or the styles in /nav.css change: browsers keep
 // both for a while, and a new address makes them fetch the new ones right after an update.
-#define UI_VERSION "6"
+#define UI_VERSION "7"
 
 #define INDEX_HTML_HEADER                                                                                                                               \
   R"rawliteral(<!doctype html><html lang=uk><head><meta charset="utf-8"><title>Battery Emulator UI Lite mod</title>)rawliteral" INDEX_HTML_FAVICON_LINK \
