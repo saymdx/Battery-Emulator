@@ -24,33 +24,28 @@ static uint64_t can_errors_ignore_until_ms[NO_CAN_INTERFACE] = {0};
 /* Local function prototypes */
 static void set_event_internal(EVENTS_ENUM_TYPE event, int16_t data, bool latched);
 
-/* Offgrid downgrade.
+/* Events that stop the charge and the discharge, but are no reason to open the contactors.
  *
- * Some events describe the loss of something an offgrid system never had.
- * The inverter going missing is a genuine fault when it is the grid-tied
- * sink, and is normal when the system is meant to run standalone - and today
- * it raises system_status to FAULT, which gates precharge and so blocks a
- * black start outright.
+ * An inverter that has gone to standby, with no grid and no sun, stops talking but still lives on the
+ * battery. Opened then, the system could not start again by itself. So these are warnings, whatever
+ * init_events() says: an ERROR raises system_status to FAULT, which opens the contactors and blocks a
+ * black start. The 0 A, and opening after all when the inverter doesn't keep to it, is in
+ * check_zero_current_respected() in safety.cpp.
  *
- * Downgraded here rather than by editing the table in init_events(), so the
- * declared severity stays readable in one place and the exception is a short,
- * auditable list. Applied at every point the level is READ, so what gets
- * aggregated, logged and shown on the events page is the effective level -
- * not a FAULT that merely displays as a warning.
- *
- * Extending this is a matter of adding an event id: the mechanism assumes
- * nothing about which events belong here. */
-static const EVENTS_ENUM_TYPE OFFGRID_DOWNGRADED_EVENTS[] = {
+ * Applied at every point the level is READ, so what gets aggregated, logged and shown on the events
+ * page is the effective level. */
+static const EVENTS_ENUM_TYPE ZERO_CURRENT_ONLY_EVENTS[] = {
     EVENT_CAN_INVERTER_MISSING,
     EVENT_MODBUS_INVERTER_MISSING,
+    EVENT_SOH_LOW,
 };
 
 static EVENTS_LEVEL_TYPE effective_level(EVENTS_ENUM_TYPE event) {
   EVENTS_LEVEL_TYPE level = events.entries[event].level;
-  if (!user_selected_inverter_offgrid || level <= EVENT_LEVEL_WARNING) {
+  if (level <= EVENT_LEVEL_WARNING) {
     return level;
   }
-  for (EVENTS_ENUM_TYPE downgraded : OFFGRID_DOWNGRADED_EVENTS) {
+  for (EVENTS_ENUM_TYPE downgraded : ZERO_CURRENT_ONLY_EVENTS) {
     if (event == downgraded) {
       return EVENT_LEVEL_WARNING;
     }
@@ -290,6 +285,9 @@ void init_events(void) {
   events.entries[EVENT_GPIO_CONFLICT].level = EVENT_LEVEL_ERROR;
   events.entries[EVENT_GPIO_NOT_DEFINED].level = EVENT_LEVEL_ERROR;
   events.entries[EVENT_INVERTER_REBOOT_DECLINED].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_ZERO_CHARGE_IGNORED].level = EVENT_LEVEL_ERROR;
+  events.entries[EVENT_ZERO_DISCHARGE_IGNORED].level = EVENT_LEVEL_ERROR;
+  events.entries[EVENT_CELL_DEVIATION_CRITICAL].level = EVENT_LEVEL_ERROR;
 }
 
 void set_event(EVENTS_ENUM_TYPE event, int16_t data) {
@@ -601,6 +599,13 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
       return "Inverter not communicating over Modbus/RS485. Inspect communication wiring!";
     case EVENT_MODBUS_INVERTER_DETECTED:
       return "Successfully communicating with inverter over Modbus/RS485. Inverter detected!";
+    case EVENT_ZERO_CHARGE_IGNORED:
+      return "Inverter kept charging for a minute although 0 A was requested. Contactors opened until restart.";
+    case EVENT_ZERO_DISCHARGE_IGNORED:
+      return "Battery nearly empty and still being discharged although 0 A was requested. Contactors opened until "
+             "restart.";
+    case EVENT_CELL_DEVIATION_CRITICAL:
+      return "Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!";
     case EVENT_INVERTER_REBOOT_DECLINED:
       return "Inverter asked the emulator to restart, but the request was declined. "
              "Enable 'Accept reboot command from inverter' in the settings if you want to allow it next time.";

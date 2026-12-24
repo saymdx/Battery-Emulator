@@ -450,6 +450,9 @@ Battery not sending messages for the last 60 seconds. Check wiring!|Батаре
 Successfully communicating with charger. Charger detected!|Зв’язок із зарядним є. Зарядний виявлено!
 Charger not sending messages via CAN for the last 60 seconds. Check wiring!|Зарядний 60 секунд не надсилає даних по CAN. Перевірте дроти!
 Successfully communicating with inverter. Inverter detected!|Зв’язок з інвертором є. Інвертор виявлено!
+Inverter kept charging for a minute although 0 A was requested. Contactors opened until restart.|Інвертор понад хвилину заряджав, хоча дозволено 0 А. Контактори розімкнено до перезапуску.
+Battery nearly empty and still being discharged although 0 A was requested. Contactors opened until restart.|Батарея майже порожня, а розряд триває, хоча дозволено 0 А. Контактори розімкнено до перезапуску.
+Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!|Завеликий розбаланс комірок. Контактори розімкнено до перезапуску. Перевірте батарею!
 Inverter not sending messages via CAN. Check wiring!|Інвертор не надсилає даних по CAN. Перевірте дроти!
 Contactors sticking/welded. Inspect battery with caution!|Контактори залипли або приварилися. Обережно перевірте батарею!
 Battery decided to open contactors. Inspect battery!|Батарея сама розімкнула контактори. Перевірте батарею!

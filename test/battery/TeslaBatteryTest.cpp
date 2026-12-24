@@ -1610,30 +1610,63 @@ TEST_F(TeslaBatteryTest, ModelSXSendsTheFramesOfV870AndOpensOnAFault) {
   EXPECT_EQ(CountSent(0x243, 0x08), 5);
   EXPECT_EQ(get_transmitted_frames().size(), 380u) << "nothing else, above all no frame of the 3/Y";
 
-  // A fault stops the closing frames at once, before the next update_values()
-  datalayer.system.status.system_status = FAULT;
-  TransmitFor(pack, 3000, 4000);
-  EXPECT_EQ(CountSent(0x1CF) + CountSent(0x118) + CountSent(0x221, 0x61), 0);
-  EXPECT_EQ(CountSent(0x221, 0x41), 20);
-
-  // and the shutdown sequence ends the last one
-  for (int second = 0; second < 12; second++) {
+  // A fault under load: closed until the inverter has followed the 0 A, then open and not closed again
+  const auto amps = [&pack](int16_t dA) {
+    CAN_frame frame = {.FD = false, .ext_ID = false, .DLC = 8, .ID = 0x132, .data = {0x10, 0x90}};
+    frame.data.u8[2] = (uint8_t)(dA & 0xFF);
+    frame.data.u8[3] = (uint8_t)((dA >> 8) & 0xFF);
+    pack.handle_incoming_can_frame(frame);
     pack.update_values();
-  }
-  TransmitFor(pack, 4000, 5000);
+    ASSERT_EQ(datalayer.battery.status.current_dA, dA);
+  };
+  const auto closing = [] {
+    return CountSent(0x1CF) + CountSent(0x118) + CountSent(0x221, 0x61);
+  };
+  amps(-200);
+  datalayer.system.status.system_status = FAULT;
+  TransmitFor(pack, 3000, 6000);
+  EXPECT_EQ(CountSent(0x221, 0x61), 60);
+  amps(-10);
+  TransmitFor(pack, 6000, 7000);
+  EXPECT_EQ(closing(), 0);
+  EXPECT_EQ(CountSent(0x221, 0x41), 20);
+  amps(-200);
+  TransmitFor(pack, 7000, 21000);
+  EXPECT_EQ(closing(), 0);
+  EXPECT_EQ(CountSent(0x221, 0x41), 279);  // 300 in all, with the last one while closed and the 20 above
+  TransmitFor(pack, 21000, 22000);
   EXPECT_EQ(CountSent(0x221), 0);
+
+  // The current doesn't drop: open after 10 s
+  datalayer.system.status.system_status = ACTIVE;
+  TransmitFor(pack, 22000, 23000);
+  EXPECT_EQ(CountSent(0x221, 0x61), 20);
+  datalayer.system.status.system_status = FAULT;
+  TransmitFor(pack, 23000, 33000);
+  EXPECT_NEAR(CountSent(0x221, 0x61), 200, 1);
+  TransmitFor(pack, 33000, 34000);
+  EXPECT_EQ(closing(), 0);
+
+  // The interlock doesn't wait
+  datalayer.system.status.system_status = ACTIVE;
+  TransmitFor(pack, 34000, 35000);
+  EXPECT_GT(closing(), 0);
+  pack.handle_incoming_can_frame({.FD = false, .ext_ID = false, .DLC = 8, .ID = 0x20A, .data = {0, 0, 0, 0, 0, 0x03}});
+  TransmitFor(pack, 35000, 36000);
+  EXPECT_EQ(closing(), 0);
+  pack.handle_incoming_can_frame({.FD = false, .ext_ID = false, .DLC = 8, .ID = 0x20A, .data = {0, 0, 0, 0, 0, 0x01}});
 
   // The inverter and the equipment stop do the same
   datalayer.system.status.system_status = ACTIVE;
   pack.update_values();
-  TransmitFor(pack, 5000, 5100);
+  TransmitFor(pack, 36000, 36100);
   EXPECT_GT(CountSent(0x221, 0x61), 0);
   datalayer.system.info.equipment_stop_active = true;
-  TransmitFor(pack, 5100, 6000);
+  TransmitFor(pack, 36100, 37000);
   EXPECT_EQ(CountSent(0x1CF) + CountSent(0x118) + CountSent(0x221, 0x61), 0);
   datalayer.system.info.equipment_stop_active = false;
   datalayer.system.status.inverter_allows_contactor_closing = false;
-  TransmitFor(pack, 6000, 7000);
+  TransmitFor(pack, 37000, 38000);
   EXPECT_EQ(CountSent(0x1CF) + CountSent(0x118) + CountSent(0x221, 0x61), 0);
 }
 

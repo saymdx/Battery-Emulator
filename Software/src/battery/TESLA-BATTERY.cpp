@@ -1180,6 +1180,8 @@ void TeslaBattery::
   datalayer_tesla->CP_alertMatrixActive[94] = CP_a095_thermalDcLimitActive;
   datalayer_tesla->CP_alertMatrixActive[95] = CP_a096_pilotWake;
 
+  sx_values_checked = cellvoltagesRead;  // The safety checks of this second come right after
+
   //Safety checks for CAN message sending
   if ((datalayer.system.status.inverter_allows_contactor_closing == true) &&
       (datalayer.system.status.system_status != FAULT) && (!datalayer.system.info.equipment_stop_active)) {
@@ -2685,13 +2687,26 @@ void TeslaBattery::transmit_uds() {
 /* What v8.7.0 sent to a Model S/X pack, frame for frame and at the same rate. Two packs that start with that version
    do not start with the later ones, which send every Tesla the frames of the 3/Y. */
 void TeslaBattery::transmit_can_sx(unsigned long currentMillis) {
-  if (!cellvoltagesRead) {
-    return;  // All cell voltages not read yet, do not proceed with contactor closing
+  if (!sx_values_checked) {
+    return;  // All cell voltages not read and checked yet, do not proceed with contactor closing
   }
 
-  // vehicleState follows the same conditions once a second. Checked here as well, to open without that delay.
-  const bool close = vehicleState == CAR_DRIVE && datalayer.system.status.inverter_allows_contactor_closing &&
-                     datalayer.system.status.system_status != FAULT && !datalayer.system.info.equipment_stop_active;
+  /* An equipment stop and an open interlock, somebody may be about to touch the cables, open at once. On any
+     other fault the inverter is told 0 A first, and the contactors open once it has complied, or after 10 s. */
+  const bool must_open = !datalayer.system.status.inverter_allows_contactor_closing ||
+                         datalayer.system.info.equipment_stop_active || battery_hvil_status == 3;
+  bool close = !must_open;
+  if (datalayer.system.status.system_status == FAULT) {
+    if (!sx_fault) {
+      sx_fault = true;
+      sx_fault_start_ms = currentMillis;
+    }
+    close = close && sx_closed && std::abs(battery_amps) > SxOpenCurrent_dA &&
+            currentMillis - sx_fault_start_ms < SxOpenDelay_ms;
+  } else {
+    sx_fault = false;
+  }
+  sx_closed = close;
 
   if (currentMillis - previousMillis10 >= INTERVAL_10_MS) {
     previousMillis10 = currentMillis;
@@ -2715,8 +2730,12 @@ void TeslaBattery::transmit_can_sx(unsigned long currentMillis) {
   if (currentMillis - previousMillis50 >= INTERVAL_50_MS) {
     previousMillis50 = currentMillis;
 
-    // To open, the second frame stops at once and the first one goes on until the shutdown sequence is over
-    if (close || vehicleState != CAR_OFF) {
+    // To open, the second frame stops and the first one goes on for 300 more
+    if (close) {
+      sx_closing_frames_left = 300;
+    }
+    if (sx_closing_frames_left > 0) {
+      sx_closing_frames_left--;
       transmit_can_frame(&TESLA_SX_221_CLOSE);
     }
     if (close) {

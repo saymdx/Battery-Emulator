@@ -20,6 +20,10 @@ static bool battery_empty_event_fired = false;
 #define CELL_CRITICAL_MV 100              // If cells go this much outside design voltage, shut battery down!
 #define LOWEST_ALLOWED_CELLVOLTAGE_RECOVERY_CHARGE_MV 2000  //If cells are below this, recovery charge not allowed
 #define HYSTERESIS_OFFSET_DV 20
+#define ZERO_CURRENT_TOLERANCE_DA 1      // A request for 0 A is ignored when more than 0.1 A flows
+#define ZERO_CURRENT_IGNORED_SECONDS 60  // for this long
+#define EMPTY_BATTERY_SOC_PPTT 300       // Below 3 % real SOC nothing may live on the battery any more
+#define CELL_DEVIATION_CRITICAL_SECONDS 10
 #define CELL_HYSTERESIS_MV 20  // Re-allow charge only once max cell drops this far below limit (avoids chatter at knee)
 
 //battery pause status begin
@@ -191,6 +195,77 @@ static void check_cell_deviation(const DATALAYER_BATTERY_TYPE& pack, uint8_t num
     set_event(EVENT_CELL_DEVIATION_HIGH, (deviation_mV / 20), number);
   } else {
     clear_event(EVENT_CELL_DEVIATION_HIGH, number);
+  }
+}
+
+/* A Tesla S/X opens on a spread above its limit too, once it has lasted: under load it is higher for a
+   moment. Latched, as the spread shrinks without load and the contactors would close and open again. */
+static void check_cell_deviation_critical() {
+  static uint8_t seconds[3] = {0, 0, 0};
+  const DATALAYER_BATTERY_TYPE* const packs[3] = {&datalayer.battery, &datalayer.battery2, &datalayer.battery3};
+  const bool present[3] = {battery != nullptr, battery2 && battery2_detected, battery3 && battery3_detected};
+  for (int i = 0; i < 3; i++) {
+    const int deviation_mV = std::abs(packs[i]->status.cell_max_voltage_mV - packs[i]->status.cell_min_voltage_mV);
+    if (user_selected_battery_type != BatteryType::TeslaModelSX || !present[i] ||
+        deviation_mV <= packs[i]->info.max_cell_voltage_deviation_mV) {
+      seconds[i] = 0;
+    } else if (++seconds[i] >= CELL_DEVIATION_CRITICAL_SECONDS) {
+      seconds[i] = CELL_DEVIATION_CRITICAL_SECONDS;
+      set_event_latched(EVENT_CELL_DEVIATION_CRITICAL, deviation_mV);
+    }
+  }
+}
+
+static bool event_active(EVENTS_ENUM_TYPE event) {
+  const EVENTS_STATE_TYPE state = get_event_pointer(event)->state;
+  return state == EVENT_STATE_ACTIVE || state == EVENT_STATE_ACTIVE_LATCHED;
+}
+
+/* Without an inverter to talk to, or with a worn out battery, 0 A is allowed and the contactors stay
+   closed. They open when the inverter doesn't keep to it:
+   - it charges for a minute. Also when the 0 A is there because of a too high voltage. Not when the
+     battery is merely full: a trickle then is no danger, and a critical cell voltage opens anyway.
+   - it discharges for a minute with the battery nearly empty. Before that it may, an inverter in
+     standby lives on the battery.
+   Latched: open contactors stop the current, so they would close again at once. */
+static void check_zero_current_respected() {
+  static uint8_t charge_seconds = 0;
+  static uint8_t discharge_seconds = 0;
+
+  // An inverter set to run offgrid may never talk, it is not limited then
+  const bool inverter_missing = !user_selected_inverter_offgrid && (event_active(EVENT_CAN_INVERTER_MISSING) ||
+                                                                    event_active(EVENT_MODBUS_INVERTER_MISSING));
+  const bool stop = inverter_missing || event_active(EVENT_SOH_LOW);
+  if (stop) {
+    datalayer.battery.status.max_charge_power_W = 0;
+    datalayer.battery.status.max_discharge_power_W = 0;
+  }
+
+  bool overvoltage = false;
+  for (int i = 0; i < 3; i++) {
+    overvoltage = overvoltage || event_active((EVENTS_ENUM_TYPE)(EVENT_BATTERY_OVERVOLTAGE + i)) ||
+                  event_active((EVENTS_ENUM_TYPE)(EVENT_CELL_OVER_VOLTAGE + i));
+  }
+
+  const int16_t current_dA = datalayer.aggregate.current_dA;  // Positive = charging
+  if ((stop || overvoltage) && current_dA > ZERO_CURRENT_TOLERANCE_DA &&
+      !datalayer.battery_settings.user_requests_forced_charging_recovery_mode) {
+    if (++charge_seconds > ZERO_CURRENT_IGNORED_SECONDS) {
+      charge_seconds = ZERO_CURRENT_IGNORED_SECONDS;
+      set_event_latched(EVENT_ZERO_CHARGE_IGNORED, current_dA);
+    }
+  } else {
+    charge_seconds = 0;
+  }
+
+  if (datalayer.battery.status.max_discharge_power_W == 0 && current_dA < -ZERO_CURRENT_TOLERANCE_DA &&
+      datalayer.aggregate.real_soc < EMPTY_BATTERY_SOC_PPTT) {
+    if (++discharge_seconds > ZERO_CURRENT_IGNORED_SECONDS) {
+      discharge_seconds = ZERO_CURRENT_IGNORED_SECONDS;
+      set_event_latched(EVENT_ZERO_DISCHARGE_IGNORED, current_dA);
+    }
+  } else {
+    discharge_seconds = 0;
   }
 }
 
@@ -617,6 +692,11 @@ void update_machineryprotection(uint32_t currentMillis) {
     set_event(EVENT_CAN_CORRUPTED_WARNING, corrupted_channel);
   } else {
     clear_event(EVENT_CAN_CORRUPTED_WARNING);
+  }
+
+  if (battery) {
+    check_cell_deviation_critical();
+    check_zero_current_respected();
   }
 
   //Safeties verified, Zero charge/discharge ampere values incase any safety wrote the W to 0

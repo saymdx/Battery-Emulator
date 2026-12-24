@@ -595,6 +595,14 @@ class TeslaBattery : public CanBattery {
                                       .ID = 0x1CF,
                                       .data = {0x01, 0x00, 0x00, 0x1A, 0x1C, 0x02, 0x60, 0x69}};
   uint16_t content_1CF_digital_hvil[8] = {0x6069, 0x8089, 0xA0A9, 0xC0C9, 0xE0E9, 0x0009, 0x2029, 0x4049};
+  // Model S/X contactors, see transmit_can_sx()
+  static constexpr int16_t SxOpenCurrent_dA = 10;
+  static constexpr unsigned long SxOpenDelay_ms = 10000;
+  bool sx_values_checked = false;
+  bool sx_closed = false;
+  bool sx_fault = false;
+  unsigned long sx_fault_start_ms = 0;
+  uint16_t sx_closing_frames_left = 0;
   // Model S/X, as in v8.7.0. Its 0x1CF and 0x118 are the digital HVIL ones.
   CAN_frame TESLA_SX_221_CLOSE = {.FD = false,
                                   .ext_ID = false,

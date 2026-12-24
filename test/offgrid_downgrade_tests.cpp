@@ -3,38 +3,36 @@
 #include "../Software/src/devboard/utils/events.h"
 #include "../Software/src/devboard/utils/types.h"
 
-/* An offgrid system has no grid-tied inverter to lose, so the inverter going
- * missing is not a fault there. It matters beyond the label: the event's
- * ERROR level raises system_status to FAULT, which gates precharge and so
- * blocks a black start outright. */
-class OffgridDowngradeTest : public ::testing::Test {
+/* Losing the inverter, or a worn out battery, stops the current but doesn't open the contactors: an
+ * inverter in standby lives on the battery. The ERROR level would raise system_status to FAULT, which
+ * opens them and gates precharge, so blocks a black start outright. */
+class ZeroCurrentOnlyEventsTest : public ::testing::TestWithParam<bool> {
  protected:
   void SetUp() override {
-    user_selected_inverter_offgrid = false;
+    user_selected_inverter_offgrid = GetParam();
     init_events();
   }
   void TearDown() override { user_selected_inverter_offgrid = false; }
 };
 
-TEST_F(OffgridDowngradeTest, InverterMissingIsAnErrorWhenGridTied) {
-  set_event(EVENT_CAN_INVERTER_MISSING, 0);
-  EXPECT_STREQ(get_event_level_string(EVENT_CAN_INVERTER_MISSING), "ERROR");
-  EXPECT_EQ(get_event_level(), EVENT_LEVEL_ERROR);
+TEST_P(ZeroCurrentOnlyEventsTest, TheyAreWarnings) {
+  for (EVENTS_ENUM_TYPE event : {EVENT_CAN_INVERTER_MISSING, EVENT_MODBUS_INVERTER_MISSING, EVENT_SOH_LOW}) {
+    set_event(event, 0);
+    EXPECT_STREQ(get_event_level_string(event), "WARNING")
+        << "Downgraded before storage, so the events page shows what was recorded";
+    EXPECT_EQ(get_event_level(), EVENT_LEVEL_WARNING)
+        << "The aggregate must not reach ERROR, or system_status still gates precharge";
+  }
 }
 
-TEST_F(OffgridDowngradeTest, InverterMissingIsAWarningWhenOffgrid) {
-  user_selected_inverter_offgrid = true;
-  set_event(EVENT_CAN_INVERTER_MISSING, 0);
-  EXPECT_STREQ(get_event_level_string(EVENT_CAN_INVERTER_MISSING), "WARNING")
-      << "Downgraded before storage, so the events page shows what was recorded";
-  EXPECT_EQ(get_event_level(), EVENT_LEVEL_WARNING)
-      << "The aggregate must not reach ERROR, or system_status still gates precharge";
+// The list is the whole point: nothing else may be softened
+TEST_P(ZeroCurrentOnlyEventsTest, OtherFaultsStayErrors) {
+  for (EVENTS_ENUM_TYPE event :
+       {EVENT_BATTERY_OVERHEAT, EVENT_CELL_CRITICAL_OVER_VOLTAGE, EVENT_CELL_CRITICAL_UNDER_VOLTAGE,
+        EVENT_CAN_BATTERY_MISSING, EVENT_EQUIPMENT_STOP, EVENT_INTERNAL_OPEN_FAULT, EVENT_CELL_DEVIATION_CRITICAL,
+        EVENT_ZERO_CHARGE_IGNORED, EVENT_ZERO_DISCHARGE_IGNORED}) {
+    EXPECT_EQ(get_event_level(event), EVENT_LEVEL_ERROR) << (int)event;
+  }
 }
 
-// The allowlist is the whole point: being offgrid must not soften anything
-// that is still a real fault when standalone.
-TEST_F(OffgridDowngradeTest, OffgridDoesNotDowngradeUnlistedEvents) {
-  user_selected_inverter_offgrid = true;
-  set_event(EVENT_BATTERY_OVERHEAT, 0, 1);
-  EXPECT_EQ(get_event_level(), EVENT_LEVEL_ERROR);
-}
+INSTANTIATE_TEST_SUITE_P(GridTiedAndOffgrid, ZeroCurrentOnlyEventsTest, ::testing::Bool());
