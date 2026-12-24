@@ -625,7 +625,7 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
     case EVENT_JK_GROUPS_UNEVEN:
       return "The groups of cells are not equally full. The Balancers page tells what to do.";
     case EVENT_JK_LEVELER_OFF:
-      return "Switch off the discharger or charger on a group of cells. Its number is in the data column.";
+      return "Switch off the discharger on a group of cells. Its number is in the data column.";
     case EVENT_CURRENT_SENSOR_MISSING:
       return "The current sensor is silent or reports a fault. Check its power and CAN wiring!";
 #endif  // SMALL_FLASH_DEVICE

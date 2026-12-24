@@ -27,8 +27,7 @@ class JkBalancerBatteryTest : public ::testing::Test {
     jk_balancers.wanted = JkWanted{};
     user_selected_jk_can = false;
     user_selected_jk_trust_meter = false;
-    user_selected_jk_charger = false;
-    user_selected_jk_leveler_A = 1;
+    user_selected_jk_discharger_A = 1;
     user_selected_battery_chemistry = battery_chemistry_enum::LFP;
     user_selected_battery_type = BatteryType::JkBalancers;
     user_selected_inverter_offgrid = true;
@@ -308,13 +307,10 @@ TEST_F(JkBalancerBatteryTest, GroupsAreComparedWhenFull) {
   EXPECT_NE(std::string(jk->advice().c_str()).find("JK-01"), std::string::npos);
   EXPECT_EQ(get_event_pointer(EVENT_JK_GROUPS_UNEVEN)->data, 1);
 
-  // A lagging group, by the charger
-  EXPECT_EQ(JkBalancerBattery::user_sets_leveler(true, 2), nullptr);
-  EXPECT_NE(std::string(jk->advice().c_str()).find("JK-02"), std::string::npos);
-  EXPECT_NE(JkBalancerBattery::user_sets_leveler(true, 0), nullptr);
+  EXPECT_NE(JkBalancerBattery::user_sets_discharger(0), nullptr);
 
-  // Discharging: half the time takes away half of it
-  EXPECT_EQ(JkBalancerBattery::user_sets_leveler(false, 2), nullptr);
+  // Half the time takes away half of it
+  EXPECT_EQ(JkBalancerBattery::user_sets_discharger(2), nullptr);
   mV = 3330;
   lower[1] = 0;
   EXPECT_EQ(jk->user_levels(0, true), nullptr);
@@ -351,13 +347,12 @@ TEST(JkLevelsTest, DifferentGroupsGetDifferentAmounts) {
   const bool there[8] = {true, true, true, false, false, false, false, false};
   const float level[8] = {99, 95, 98.5f, 0, 0, 0, 0, 0};
   float Ah[8];
-  jk_level_plan(there, level, false, 200, Ah);
+  jk_level_plan(there, level, 200, Ah);
   EXPECT_NEAR(Ah[0], 8, 0.01);
   EXPECT_EQ(Ah[1], 0);
   EXPECT_NEAR(Ah[2], 7, 0.01);
   EXPECT_EQ(Ah[3], 0);
-  jk_level_plan(there, level, true, 200, Ah);
-  EXPECT_EQ(Ah[0], 0);
-  EXPECT_NEAR(Ah[1], 8, 0.01);
-  EXPECT_EQ(Ah[2], 0);  // Half a percent isn't worth it
+  const float close[8] = {99, 98, 97.5f, 0, 0, 0, 0, 0};
+  jk_level_plan(there, close, 200, Ah);
+  EXPECT_EQ(Ah[0], 0);  // A percent and a half isn't worth it
 }

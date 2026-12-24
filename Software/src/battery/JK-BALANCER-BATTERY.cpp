@@ -42,8 +42,7 @@ const int JK_SETTINGS_COUNT = sizeof(JK_SETTINGS) / sizeof(JK_SETTINGS[0]);
 
 bool user_selected_jk_can = false;
 bool user_selected_jk_trust_meter = false;
-bool user_selected_jk_charger = false;
-float user_selected_jk_leveler_A = 1;
+float user_selected_jk_discharger_A = 1;
 static JkConfig user_config;
 
 // Anything but NMC gets the lower voltages of LFP: the other way round would overcharge it
@@ -79,9 +78,8 @@ void jk_load_settings(BatteryEmulatorSettingsStore& settings) {
   }
   user_selected_jk_can = settings.getUInt("JKLINK", 0) == 1;
   user_selected_jk_trust_meter = settings.getBool("JKTRUST", false);
-  user_selected_jk_charger = settings.getBool("JKLEVCH", false);
   const uint32_t deciamps = settings.getUInt("JKLEVA", 10);
-  user_selected_jk_leveler_A = deciamps >= 1 && deciamps <= 1000 ? deciamps / 10.0f : 1;
+  user_selected_jk_discharger_A = deciamps >= 1 && deciamps <= 1000 ? deciamps / 10.0f : 1;
 }
 
 String jk_setting_value(const String& var, BatteryEmulatorSettingsStore& settings) {
@@ -438,7 +436,7 @@ bool JkBalancerBattery::level_plan(const JkPlace* all, float* Ah) const {
     known = known && (!all[i].used || all[i].compared);
     count += all[i].used;
   }
-  jk_level_plan(there, level, user_selected_jk_charger, logic.config.capacity_Ah, Ah);
+  jk_level_plan(there, level, logic.config.capacity_Ah, Ah);
   return known && count > 1;
 }
 
@@ -461,12 +459,12 @@ void JkBalancerBattery::compare_groups(uint32_t now) {
     if (since == 0) {
       continue;
     }
-    if (now - since < 0x80000000 && (now - since) / 3600000.0f * user_selected_jk_leveler_A >= leveling_Ah[i]) {
+    if (now - since < 0x80000000 && (now - since) / 3600000.0f * user_selected_jk_discharger_A >= leveling_Ah[i]) {
       level_stop[i] = LevelStop::Time;
     }
     for (int c = 0; c < JK_CELLS; c++) {
       const float V = readings[i].mV[c] / 1000.0f;
-      if ((readings[i].seen >> c & 1) && (user_selected_jk_charger ? V >= logic.config.full_V : V <= logic.config.v5)) {
+      if ((readings[i].seen >> c & 1) && V <= logic.config.v5) {
         level_stop[i] = LevelStop::Voltage;
       }
     }
@@ -534,26 +532,24 @@ const char* JkBalancerBattery::user_levels(int index, bool on) {
     return nullptr;
   }
   // Counted by the time it was on. How it really went shows at the next full charge.
-  const float moved_Ah = (now - since) / 3600000.0f * user_selected_jk_leveler_A;
+  const float moved_Ah = (now - since) / 3600000.0f * user_selected_jk_discharger_A;
   const float moved =
       (moved_Ah < leveling_Ah[index] ? moved_Ah : leveling_Ah[index]) / logic.config.capacity_Ah * 10000;
   {
     JkLock lock(jk_balancers.mutex);
-    jk_balancers.places[index].level += (int16_t)lroundf(user_selected_jk_charger ? moved : -moved);
+    jk_balancers.places[index].level -= (int16_t)lroundf(moved);
   }
   leveling_ms[index] = 0;
   jk_save_places();
   return nullptr;
 }
 
-const char* JkBalancerBattery::user_sets_leveler(bool charger, float amps) {
+const char* JkBalancerBattery::user_sets_discharger(float amps) {
   if (!(amps >= 0.1f && amps <= 100)) {
     return "Струм має бути від 0,1 до 100 А";
   }
-  user_selected_jk_charger = charger;
-  user_selected_jk_leveler_A = lroundf(amps * 10) / 10.0f;
+  user_selected_jk_discharger_A = lroundf(amps * 10) / 10.0f;
   BatteryEmulatorSettingsStore settings;
-  settings.saveBool("JKLEVCH", charger);
   settings.saveUInt("JKLEVA", (uint32_t)lroundf(amps * 10));
   return nullptr;
 }
@@ -577,11 +573,9 @@ String JkBalancerBattery::advice() {
     }
   }
   if (off.length()) {
-    return String(user_selected_jk_charger ? "Вимкніть зарядний: " : "Вимкніть розрядник: ") + off;
+    return String("Вимкніть розрядник: ") + off;
   }
-  return uneven.length()
-             ? String(user_selected_jk_charger ? "Варто підзарядити групи: " : "Варто підрозрядити групи: ") + uneven
-             : String();
+  return uneven.length() ? String("Варто підрозрядити групи: ") + uneven : String();
 }
 
 // ── Comparison with a multimeter ──
@@ -810,8 +804,7 @@ String JkBalancerBattery::status_json() {
           ",\"trust\":" + yes(user_selected_jk_trust_meter);
   float Ah[JK_BALANCERS];
   const bool compared = level_plan(all, Ah);
-  json += ",\"lev\":{\"known\":" + String(yes(compared)) + ",\"ch\":" + yes(user_selected_jk_charger) +
-          ",\"A\":" + String(user_selected_jk_leveler_A, 1) + "}";
+  json += ",\"lev\":{\"known\":" + String(yes(compared)) + ",\"A\":" + String(user_selected_jk_discharger_A, 1) + "}";
   json += ",\"searching\":" + String(yes(searching)) + ",\"result\":" + quoted(result) + ",\"list\":[";
   bool first = true;
   for (int i = 0; i < JK_BALANCERS; i++) {

@@ -54,15 +54,15 @@ bool JkLevels::update(const JkConfig& config, const JkInput& in, const uint16_t*
   return taken_;
 }
 
-void jk_level_plan(const bool* with_group, const float* level, bool charger, float capacity_Ah, float* Ah) {
-  float aim = charger ? -1000 : 1000;
+void jk_level_plan(const bool* with_group, const float* level, float capacity_Ah, float* Ah) {
+  float lowest = 1000;
   for (int i = 0; i < JkLevels::GROUPS; i++) {
-    if (with_group[i] && (charger ? level[i] > aim : level[i] < aim)) {
-      aim = level[i];
+    if (with_group[i] && level[i] < lowest) {
+      lowest = level[i];
     }
   }
   for (int i = 0; i < JkLevels::GROUPS; i++) {
-    const float difference = charger ? aim - level[i] : level[i] - aim;
+    const float difference = level[i] - lowest;
     Ah[i] = with_group[i] && difference >= JK_LEVEL_WORTH ? difference / 100 * capacity_Ah : 0;
   }
 }

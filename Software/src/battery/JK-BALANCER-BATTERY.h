@@ -67,10 +67,10 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   String status_json();
   String cell_groups_json() override;
   String advice() override;
-  // The user has switched the discharger or the charger on this group on or off. nullptr when taken, otherwise why not.
+  // The user has switched the discharger on this group on or off. nullptr when taken, otherwise why not.
   const char* user_levels(int index, bool on);
   bool leveling() const;
-  static const char* user_sets_leveler(bool charger, float amps);
+  static const char* user_sets_discharger(float amps);
 
  private:
   void read_balancers(uint32_t now);
@@ -101,7 +101,7 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
 
   enum class LevelStop : uint8_t { None, Time, Voltage };
   JkLevels levels;
-  volatile uint32_t leveling_ms[JK_BALANCERS] = {};  // The device is on this group since then, 0 = isn't
+  volatile uint32_t leveling_ms[JK_BALANCERS] = {};  // The discharger is on this group since then, 0 = isn't
   float leveling_Ah[JK_BALANCERS] = {};              // For so much
   LevelStop level_stop[JK_BALANCERS] = {};           // Why it has to be switched off now
 
@@ -121,8 +121,7 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
 };
 
 extern bool user_selected_jk_trust_meter;
-// What the user evens out the groups with
-extern bool user_selected_jk_charger;  // Otherwise a discharger
-extern float user_selected_jk_leveler_A;
+// The current of the discharger the user evens out the groups with
+extern float user_selected_jk_discharger_A;
 #endif  // SMALL_FLASH_DEVICE
 #endif

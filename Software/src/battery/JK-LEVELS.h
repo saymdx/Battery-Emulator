@@ -5,7 +5,7 @@
 
 /* How far apart the groups of cells are. A JK balancer evens out its own cells, nothing evens out the groups: they are
    compared whenever the battery gets nearly full, the only point where the voltage of LFP tells, and the user is told
-   which one to discharge or charge a little, and for how long. Numbers in, numbers out, as in JK-LOGIC. */
+   which one to discharge a little, and for how long. Numbers in, numbers out, as in JK-LOGIC. */
 
 class JkLevels {
  public:
@@ -28,8 +28,8 @@ class JkLevels {
 // Below this difference it isn't worth the trouble, percent
 static constexpr float JK_LEVEL_WORTH = 2;
 
-/* What to take out of each group with a discharger, or put in with a charger, Ah. 0: leave it. With_group: which ones
-   there are, level: how full, percent. */
-void jk_level_plan(const bool* with_group, const float* level, bool charger, float capacity_Ah, float* Ah);
+/* What to take out of each group with a discharger to bring it down to the least full one, Ah. 0: leave it.
+   With_group: which ones there are, level: how full, percent. */
+void jk_level_plan(const bool* with_group, const float* level, float capacity_Ah, float* Ah);
 
 #endif
