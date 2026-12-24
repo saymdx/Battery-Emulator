@@ -1,4 +1,4 @@
-// Reads up to four JK (Jikong) active balancers over Bluetooth and shows them on a web page.
+// Reads up to eight JK (Jikong) active balancers over Bluetooth and shows them on a web page.
 // It only reads: it never writes a setting to a balancer.
 
 #include <Arduino.h>
@@ -248,7 +248,7 @@ static bool connect_device(int index) {
       return false;
     }
     d.client->setConnectTimeout(CONNECT_TIMEOUT_MS);
-    d.client->setConnectionParams(24, 48, 0, 500);  // Every 30-60 ms, lost after 5 s
+    d.client->setConnectionParams(48, 80, 0, 500);  // Every 60-100 ms, lost after 5 s
   }
   Serial.printf("[%d] connecting to %s\n", index + 1, d.name);
   ble_addr_t address;  // Not NimBLEAddress(bytes, type): that one turns the bytes around
@@ -475,12 +475,12 @@ static void append_device(String& out, int index, const Device& d, uint32_t now)
 
 static void send_state() {
   String out;
-  out.reserve(6000);
+  out.reserve(10000);
   {
     Lock lock;
     const uint32_t now = millis();
     out = "{\"uptime\":" + String(now / 1000) + ",\"scanning\":" + (scanning || scan_wanted ? "true" : "false") +
-          ",\"max\":" + String(MAX_DEVICES) + ",\"devices\":[";
+          ",\"max\":" + String(MAX_DEVICES) + ",\"heap\":" + String(ESP.getMinFreeHeap()) + ",\"devices\":[";
     bool first = true;
     for (int i = 0; i < MAX_DEVICES; i++) {
       if (devices[i].used && !devices[i].remove) {
@@ -568,12 +568,15 @@ static void reset_counters() {
 
 // The last frames as they came in, to add a layout this firmware doesn't know
 static void send_raw() {
-  String out;
-  out.reserve(12000);
-  {
-    Lock lock;
-    static const char* const names[3] = {"info", "settings", "cells"};
-    for (int i = 0; i < MAX_DEVICES; i++) {
+  static const char* const names[3] = {"info", "settings", "cells"};
+  server.sendHeader("Content-Disposition", "attachment; filename=jk-raw.txt");
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/plain", "");
+  for (int i = 0; i < MAX_DEVICES; i++) {  // One by one: all at once is a lot of memory
+    String out;
+    out.reserve(3200);
+    {
+      Lock lock;
       const Device& d = devices[i];
       if (!d.used) {
         continue;
@@ -591,9 +594,9 @@ static void send_raw() {
         out += "\n";
       }
     }
+    server.sendContent(out);
   }
-  server.sendHeader("Content-Disposition", "attachment; filename=jk-raw.txt");
-  server.send(200, "text/plain", out);
+  server.sendContent("");
 }
 
 static void print_summary() {

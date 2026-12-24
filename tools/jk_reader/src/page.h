@@ -18,12 +18,13 @@ h1{font-size:21px;margin:4px 0 12px}h2{font-size:18px;margin:0;overflow-wrap:any
 button,.btn{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 button.main{background:#1d5fc4;border-color:#1d5fc4;color:#fff}button:disabled{opacity:.5}
 .found{padding:8px 0;border-top:1px solid var(--line)}summary{cursor:pointer;padding:10px 0}
-</style></head><body><h1>Балансири JK по Bluetooth</h1>
+.wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 6px;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--soft);font-weight:400}th:first-child,td:first-child{text-align:left}
+#sys{text-align:center}</style></head><body><h1>Балансири JK по Bluetooth</h1>
 <div id="lost" class="warn" hidden>Немає зв'язку з платою. Перевірте, чи телефон під'єднаний до Wi-Fi «JK-Reader».</div>
 <div id="total"></div><div id="devices"></div>
 <div class="card"><div class="row"><h2>Пошук</h2><button class="main" id="scan">Шукати балансири</button></div>
 <div id="hint" class="soft"></div><div id="found"></div><details id="othersBox"><summary>Інші пристрої Bluetooth поруч</summary><div id="others"></div></details></div>
-<div class="card row"><a class="btn" href="/api/raw">Зберегти сирі дані</a><button id="reset">Обнулити лічильники</button></div>
+<div class="card row"><a class="btn" href="/api/raw">Зберегти сирі дані</a><button id="reset">Обнулити лічильники</button></div><div id="sys" class="soft"></div>
 <script>
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
@@ -36,8 +37,8 @@ function edges(v){let lo=-1,hi=-1;v.forEach((x,i)=>{if(x>0){if(lo<0||x<v[lo])lo=
 const fresh=d=>d.connected&&d.v&&d.v.length&&d.age<STALE;
 function device(d){
   const c=el('div','card'+(d.v&&!fresh(d)?' stale':''));
-  const head=el('div','row'),title=el('div');title.append(el('h2','',(d.i+1)+'. '+(d.model||d.name)));
-  title.append(el('div','soft',d.addr+(d.hw?' · плата '+d.hw+', прошивка '+d.sw:'')));
+  const head=el('div','row'),title=el('div');title.append(el('h2','',(d.i+1)+'. '+d.name));
+  title.append(el('div','soft',(d.model?d.model+' · ':'')+d.addr+(d.hw?' · плата '+d.hw+', прошивка '+d.sw:'')));
   const rm=el('button','','Прибрати');rm.onclick=()=>{if(confirm('Прибрати цей балансир зі списку?'))post('/api/remove?i='+d.i)};
   head.append(title,rm);c.append(head);
   if(!d.connected)c.append(el('div','warn',(WHY[d.problem]||'Під\'єднуюся…')+(d.code?' (код '+d.code+')':'')));
@@ -63,10 +64,15 @@ function total(list){
   if(ok.length<list.length)c.append(el('div','warn','Свіжі дані є від '+ok.length+' із '+list.length+' груп.'));
   const v=ok.flatMap(d=>d.v).filter(x=>x>0);
   if(v.length){const lo=Math.min(...v),hi=Math.max(...v);c.append(big([['Напруга',num(v.reduce((a,b)=>a+b,0),1)+' В'],['Комірок',v.length],['Найнижча',num(lo,3)+' В'],['Найвища',num(hi,3)+' В'],['Розбаланс',num((hi-lo)*1000,0)+' мВ']]))}
-  return[c]}
+  const w=el('div','wide'),t=el('table'),row=(tag,x)=>{const r=el('tr');x.forEach(y=>r.append(el(tag,'',y)));return r};
+  t.append(row('th',['Група','В','мін','макс','мВ','обривів','пауза, с','дБм']));
+  list.forEach(d=>{const x=d.v?d.v.filter(y=>y>0):[],f=fresh(d)&&x.length,lo=Math.min(...x),hi=Math.max(...x);
+    const r=row('td',[(d.i+1)+'. '+d.name,f?num(x.reduce((a,b)=>a+b,0),1):'—',f?num(lo,3):'—',f?num(hi,3):'—',f?num((hi-lo)*1000,0):'—',d.drops,num(d.maxInterval/1000,1),d.connected?d.rssi:'немає']);if(!f)r.className='warn';t.append(r)});
+  w.append(t);c.append(w);return[c]}
 function foundRow(f,s){const r=el('div','found row'),t=el('div');t.append(el('div','',f.name||'(без назви)'),el('div','soft',f.addr+' · '+f.rssi+' дБм'));
   const b=el('button','','Під\'єднати');b.disabled=s.devices.length>=s.max;b.onclick=()=>post('/api/add?addr='+encodeURIComponent(f.addr));r.append(t,b);return r}
 function show(s){
+  $('sys').textContent='Плата працює '+Math.floor(s.uptime/3600)+' год '+Math.floor(s.uptime/60)%60+' хв, найменше вільної пам\'яті '+Math.round(s.heap/1024)+' КБ';
   $('total').replaceChildren(...total(s.devices));$('devices').replaceChildren(...s.devices.map(device));
   const have=new Set(s.devices.map(d=>d.addr)),list=s.found.filter(f=>!have.has(f.addr)).sort((a,b)=>b.rssi-a.rssi),jk=list.filter(f=>f.jk),rest=list.filter(f=>!f.jk);
   $('found').replaceChildren(...jk.map(f=>foundRow(f,s)));$('others').replaceChildren(...rest.map(f=>foundRow(f,s)));$('othersBox').hidden=!rest.length;
