@@ -52,3 +52,6 @@ Software/src/devboard/webserver/uk_js_autogen.h
 
 # Ignore the embedded DTC descriptions (produced by tools/embed_dtc_json.py)
 Software/src/devboard/webserver/dtc_json_autogen.h
+
+# tools/cloud_build.sh
+/firmware-out/
