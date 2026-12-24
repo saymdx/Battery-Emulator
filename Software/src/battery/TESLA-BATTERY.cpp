@@ -578,7 +578,9 @@ void TeslaBattery::
     datalayer.system.status.dc_bus_live = (battery_contactor == 4);
   }
 
-  if (user_selected_tesla_GTW_chassisType > 1) {  //{{0, "Model S"}, {1, "Model X"}, {2, "Model 3"}, {3, "Model Y"}};
+  // By the battery type, not by the chassis setting: an S/X pack with that left at its default, "Model 3", was
+  // taken for an LFP one because of its 110 cells, and got the limits of one
+  if (user_selected_battery_type == BatteryType::TeslaModel3Y) {
     // Autodetect algorithm for chemistry on 3/Y packs.
     // NCM/A batteries have 96s, LFP has 102-108s
     // Drawback with this check is that it takes 3-5 minutes before all cells have been counted!
@@ -670,7 +672,9 @@ void TeslaBattery::
     memcpy(datalayer_tesla->battery_serialNumber, battery_serialNumber, sizeof(battery_serialNumber));
     datalayer_tesla->battery_manufactureDate = battery_manufactureDate;
     //We have valid data and comms with the battery, attempt to query part number
-    if (!parsed_battery_partNumber && stateMachineBMSQuery == 0xFF) {
+    // Not on an S/X, where v8.7.0 didn't ask either
+    if (!parsed_battery_partNumber && stateMachineBMSQuery == 0xFF &&
+        user_selected_battery_type != BatteryType::TeslaModelSX) {
       stateMachineBMSQuery = 0;
     }
   }
@@ -2481,7 +2485,238 @@ void TeslaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
   }
 }
 
+// The next step of a running diagnostic request, if there is one. Every 100 ms.
+void TeslaBattery::transmit_uds() {
+  if (stateMachineClearIsolationFault != 0xFF) {
+    //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
+    //While this may work, it is not the correct way to implement this clearing logic
+    switch (stateMachineClearIsolationFault) {
+      case 0:
+        TESLA_602.data = {0x02, 0x27, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineClearIsolationFault = 1;
+        break;
+      case 1:
+        TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        // BMS should reply 02 50 C0 FF FF FF FF FF
+        stateMachineClearIsolationFault = 2;
+        break;
+      case 2:
+        TESLA_602.data = {0x10, 0x12, 0x27, 0x06, 0x35, 0x34, 0x37, 0x36};
+        transmit_can_frame(&TESLA_602);
+        // BMS should reply 7E FF FF FF FF FF FF
+        stateMachineClearIsolationFault = 3;
+        break;
+      case 3:
+        TESLA_602.data = {0x21, 0x31, 0x30, 0x33, 0x32, 0x3D, 0x3C, 0x3F};
+        transmit_can_frame(&TESLA_602);
+        stateMachineClearIsolationFault = 4;
+        break;
+      case 4:
+        TESLA_602.data = {0x22, 0x3E, 0x39, 0x38, 0x3B, 0x3A, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        //Should generate a CAN UDS log message indicating ECU unlocked
+        stateMachineClearIsolationFault = 5;
+        break;
+      case 5:
+        TESLA_602.data = {0x04, 0x31, 0x01, 0x04, 0x0A, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineClearIsolationFault = 0xFF;
+        break;
+      default:
+        //Something went wrong. Reset all and cancel
+        stateMachineClearIsolationFault = 0xFF;
+        break;
+    }
+  }
+  if (stateMachineBMSReset != 0xFF) {
+    //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
+    //While this may work, it is not the correct way to implement this reset logic
+    switch (stateMachineBMSReset) {
+      case 0:
+        TESLA_602.data = {0x02, 0x27, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineBMSReset = 1;
+        break;
+      case 1:
+        TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineBMSReset = 2;
+        break;
+      case 2:
+        TESLA_602.data = {0x10, 0x12, 0x27, 0x06, 0x35, 0x34, 0x37, 0x36};
+        transmit_can_frame(&TESLA_602);
+        stateMachineBMSReset = 3;
+        break;
+      case 3:
+        TESLA_602.data = {0x21, 0x31, 0x30, 0x33, 0x32, 0x3D, 0x3C, 0x3F};
+        transmit_can_frame(&TESLA_602);
+        stateMachineBMSReset = 4;
+        break;
+      case 4:
+        TESLA_602.data = {0x22, 0x3E, 0x39, 0x38, 0x3B, 0x3A, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        //Should generate a CAN UDS log message indicating ECU unlocked
+        stateMachineBMSReset = 5;
+        break;
+      case 5:
+        TESLA_602.data = {0x02, 0x10, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineBMSReset = 6;
+        break;
+      case 6:
+        TESLA_602.data = {0x02, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineBMSReset = 7;
+        break;
+      case 7:
+        TESLA_602.data = {0x02, 0x11, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        //Should generate a CAN UDS log message(s) indicating ECU has reset
+        stateMachineBMSReset = 0xFF;
+        break;
+      default:
+        //Something went wrong. Reset all and cancel
+        stateMachineBMSReset = 0xFF;
+        break;
+    }
+  }
+  if (stateMachineSOCReset != 0xFF) {
+    //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
+    //While this may work, it is not the correct way to implement this
+    switch (stateMachineSOCReset) {
+      case 0:
+        TESLA_602.data = {0x02, 0x27, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineSOCReset = 1;
+        break;
+      case 1:
+        TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineSOCReset = 2;
+        break;
+      case 2:
+        TESLA_602.data = {0x10, 0x12, 0x27, 0x06, 0x35, 0x34, 0x37, 0x36};
+        transmit_can_frame(&TESLA_602);
+        stateMachineSOCReset = 3;
+        break;
+      case 3:
+        TESLA_602.data = {0x21, 0x31, 0x30, 0x33, 0x32, 0x3D, 0x3C, 0x3F};
+        transmit_can_frame(&TESLA_602);
+        stateMachineSOCReset = 4;
+        break;
+      case 4:
+        TESLA_602.data = {0x22, 0x3E, 0x39, 0x38, 0x3B, 0x3A, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        //Should generate a CAN UDS log message indicating ECU unlocked
+        stateMachineSOCReset = 5;
+        break;
+      case 5:
+        TESLA_602.data = {0x04, 0x31, 0x01, 0x04, 0x07, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        stateMachineSOCReset = 0xFF;
+        break;
+      default:
+        //Something went wrong. Reset all and cancel
+        stateMachineSOCReset = 0xFF;
+        break;
+    }
+  }
+  if (stateMachineBMSQuery != 0xFF) {
+    //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
+    //While this may work, it is not the correct way to implement this query logic
+    switch (stateMachineBMSQuery) {
+      case 0:
+        //Initial request
+        logging.println("CAN UDS: Sending BMS query initial handshake");
+        TESLA_602.data = {0x02, 0x10, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        break;
+      case 1:
+        //Send query
+        logging.println("CAN UDS: Sending BMS query for pack part number");
+        TESLA_602.data = {0x03, 0x22, 0xF0, 0x14, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        break;
+      case 2:
+        //Flow control
+        logging.println("CAN UDS: Sending BMS query flow control");
+        TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
+        transmit_can_frame(&TESLA_602);
+        break;
+      case 3:
+        break;
+      case 4:
+        break;
+      default:
+        //Something went wrong. Reset all and cancel
+        stateMachineBMSQuery = 0xFF;
+        break;
+    }
+  }
+}
+
+/* What v8.7.0 sent to a Model S/X pack, frame for frame and at the same rate. Two packs that start with that version
+   do not start with the later ones, which send every Tesla the frames of the 3/Y. */
+void TeslaBattery::transmit_can_sx(unsigned long currentMillis) {
+  if (!cellvoltagesRead) {
+    return;  // All cell voltages not read yet, do not proceed with contactor closing
+  }
+
+  // vehicleState follows the same conditions once a second. Checked here as well, to open without that delay.
+  const bool close = vehicleState == CAR_DRIVE && datalayer.system.status.inverter_allows_contactor_closing &&
+                     datalayer.system.status.system_status != FAULT && !datalayer.system.info.equipment_stop_active;
+
+  if (currentMillis - previousMillis10 >= INTERVAL_10_MS) {
+    previousMillis10 = currentMillis;
+
+    if (close) {
+      TESLA_1CF_digital_hvil.data.u8[6] = content_1CF_digital_hvil[index_1CF] >> 8;
+      TESLA_1CF_digital_hvil.data.u8[7] = content_1CF_digital_hvil[index_1CF] & 0xFF;
+      transmit_can_frame(&TESLA_1CF_digital_hvil);
+      index_1CF = (index_1CF + 1) % 8;
+      TESLA_118_digital_hvil.data.u8[0] = content_118_digital_hvil[index_118] >> 8;
+      TESLA_118_digital_hvil.data.u8[1] = content_118_digital_hvil[index_118] & 0xFF;
+      transmit_can_frame(&TESLA_118_digital_hvil);
+      index_118 = (index_118 + 1) % 16;
+    } else {
+      index_1CF = 0;
+      index_118 = 0;
+    }
+    transmit_can_frame(&TESLA_SX_129);
+  }
+
+  if (currentMillis - previousMillis50 >= INTERVAL_50_MS) {
+    previousMillis50 = currentMillis;
+
+    // To open, the second frame stops at once and the first one goes on until the shutdown sequence is over
+    if (close || vehicleState != CAR_OFF) {
+      transmit_can_frame(&TESLA_SX_221_CLOSE);
+    }
+    if (close) {
+      transmit_can_frame(&TESLA_SX_221_DRIVE);
+    }
+  }
+
+  if (currentMillis - previousMillis100 >= INTERVAL_100_MS) {
+    previousMillis100 = currentMillis;
+
+    transmit_can_frame(&TESLA_SX_129);
+    transmit_can_frame(&TESLA_SX_241);
+    transmit_can_frame(&TESLA_SX_242);
+    transmit_can_frame(alternateMux == 0 ? &TESLA_SX_243_1 : &TESLA_SX_243_2);
+    alternateMux ^= 1;
+    transmit_uds();
+  }
+}
+
 void TeslaBattery::transmit_can(unsigned long currentMillis) {
+  if (user_selected_battery_type == BatteryType::TeslaModelSX) {
+    transmit_can_sx(currentMillis);
+    return;
+  }
+
   // Ensure we only send one message branch at a time, to reduce worst-case
   // runtime.
   // transmitPhase is an instance member variable (TESLA-BATTERY.h)
@@ -2664,174 +2899,7 @@ void TeslaBattery::transmit_can(unsigned long currentMillis) {
     generateFrameCounterChecksum(TESLA_2A8, 52, 4, 56, 8);
     generateFrameCounterChecksum(TESLA_2E8, 52, 4, 56, 8);
 
-    if (stateMachineClearIsolationFault != 0xFF) {
-      //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
-      //While this may work, it is not the correct way to implement this clearing logic
-      switch (stateMachineClearIsolationFault) {
-        case 0:
-          TESLA_602.data = {0x02, 0x27, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineClearIsolationFault = 1;
-          break;
-        case 1:
-          TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          // BMS should reply 02 50 C0 FF FF FF FF FF
-          stateMachineClearIsolationFault = 2;
-          break;
-        case 2:
-          TESLA_602.data = {0x10, 0x12, 0x27, 0x06, 0x35, 0x34, 0x37, 0x36};
-          transmit_can_frame(&TESLA_602);
-          // BMS should reply 7E FF FF FF FF FF FF
-          stateMachineClearIsolationFault = 3;
-          break;
-        case 3:
-          TESLA_602.data = {0x21, 0x31, 0x30, 0x33, 0x32, 0x3D, 0x3C, 0x3F};
-          transmit_can_frame(&TESLA_602);
-          stateMachineClearIsolationFault = 4;
-          break;
-        case 4:
-          TESLA_602.data = {0x22, 0x3E, 0x39, 0x38, 0x3B, 0x3A, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          //Should generate a CAN UDS log message indicating ECU unlocked
-          stateMachineClearIsolationFault = 5;
-          break;
-        case 5:
-          TESLA_602.data = {0x04, 0x31, 0x01, 0x04, 0x0A, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineClearIsolationFault = 0xFF;
-          break;
-        default:
-          //Something went wrong. Reset all and cancel
-          stateMachineClearIsolationFault = 0xFF;
-          break;
-      }
-    }
-    if (stateMachineBMSReset != 0xFF) {
-      //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
-      //While this may work, it is not the correct way to implement this reset logic
-      switch (stateMachineBMSReset) {
-        case 0:
-          TESLA_602.data = {0x02, 0x27, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineBMSReset = 1;
-          break;
-        case 1:
-          TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineBMSReset = 2;
-          break;
-        case 2:
-          TESLA_602.data = {0x10, 0x12, 0x27, 0x06, 0x35, 0x34, 0x37, 0x36};
-          transmit_can_frame(&TESLA_602);
-          stateMachineBMSReset = 3;
-          break;
-        case 3:
-          TESLA_602.data = {0x21, 0x31, 0x30, 0x33, 0x32, 0x3D, 0x3C, 0x3F};
-          transmit_can_frame(&TESLA_602);
-          stateMachineBMSReset = 4;
-          break;
-        case 4:
-          TESLA_602.data = {0x22, 0x3E, 0x39, 0x38, 0x3B, 0x3A, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          //Should generate a CAN UDS log message indicating ECU unlocked
-          stateMachineBMSReset = 5;
-          break;
-        case 5:
-          TESLA_602.data = {0x02, 0x10, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineBMSReset = 6;
-          break;
-        case 6:
-          TESLA_602.data = {0x02, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineBMSReset = 7;
-          break;
-        case 7:
-          TESLA_602.data = {0x02, 0x11, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          //Should generate a CAN UDS log message(s) indicating ECU has reset
-          stateMachineBMSReset = 0xFF;
-          break;
-        default:
-          //Something went wrong. Reset all and cancel
-          stateMachineBMSReset = 0xFF;
-          break;
-      }
-    }
-    if (stateMachineSOCReset != 0xFF) {
-      //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
-      //While this may work, it is not the correct way to implement this
-      switch (stateMachineSOCReset) {
-        case 0:
-          TESLA_602.data = {0x02, 0x27, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineSOCReset = 1;
-          break;
-        case 1:
-          TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineSOCReset = 2;
-          break;
-        case 2:
-          TESLA_602.data = {0x10, 0x12, 0x27, 0x06, 0x35, 0x34, 0x37, 0x36};
-          transmit_can_frame(&TESLA_602);
-          stateMachineSOCReset = 3;
-          break;
-        case 3:
-          TESLA_602.data = {0x21, 0x31, 0x30, 0x33, 0x32, 0x3D, 0x3C, 0x3F};
-          transmit_can_frame(&TESLA_602);
-          stateMachineSOCReset = 4;
-          break;
-        case 4:
-          TESLA_602.data = {0x22, 0x3E, 0x39, 0x38, 0x3B, 0x3A, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          //Should generate a CAN UDS log message indicating ECU unlocked
-          stateMachineSOCReset = 5;
-          break;
-        case 5:
-          TESLA_602.data = {0x04, 0x31, 0x01, 0x04, 0x07, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          stateMachineSOCReset = 0xFF;
-          break;
-        default:
-          //Something went wrong. Reset all and cancel
-          stateMachineSOCReset = 0xFF;
-          break;
-      }
-    }
-    if (stateMachineBMSQuery != 0xFF) {
-      //This implementation should be rewritten to actually reply to the UDS responses sent by the BMS
-      //While this may work, it is not the correct way to implement this query logic
-      switch (stateMachineBMSQuery) {
-        case 0:
-          //Initial request
-          logging.println("CAN UDS: Sending BMS query initial handshake");
-          TESLA_602.data = {0x02, 0x10, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          break;
-        case 1:
-          //Send query
-          logging.println("CAN UDS: Sending BMS query for pack part number");
-          TESLA_602.data = {0x03, 0x22, 0xF0, 0x14, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          break;
-        case 2:
-          //Flow control
-          logging.println("CAN UDS: Sending BMS query flow control");
-          TESLA_602.data = {0x30, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
-          transmit_can_frame(&TESLA_602);
-          break;
-        case 3:
-          break;
-        case 4:
-          break;
-        default:
-          //Something went wrong. Reset all and cancel
-          stateMachineBMSQuery = 0xFF;
-          break;
-      }
-    }
+    transmit_uds();
   }
 
   //Send 500ms messages

@@ -187,6 +187,8 @@ class TeslaBattery : public CanBattery {
   bool* allows_contactor_closing;
 
   void printFaultCodesIfActive();
+  void transmit_uds();
+  void transmit_can_sx(unsigned long currentMillis);
   void printFaultCodesPcsCp();  // PCS 0x3A4 + CP 0x31E alert matrices (tesla-m3-pack-findings)
 
   unsigned long previousMillis10 = 0;    // will store last time a 50ms CAN Message was sent
@@ -593,6 +595,38 @@ class TeslaBattery : public CanBattery {
                                       .ID = 0x1CF,
                                       .data = {0x01, 0x00, 0x00, 0x1A, 0x1C, 0x02, 0x60, 0x69}};
   uint16_t content_1CF_digital_hvil[8] = {0x6069, 0x8089, 0xA0A9, 0xC0C9, 0xE0E9, 0x0009, 0x2029, 0x4049};
+  // Model S/X, as in v8.7.0. Its 0x1CF and 0x118 are the digital HVIL ones.
+  CAN_frame TESLA_SX_221_CLOSE = {.FD = false,
+                                  .ext_ID = false,
+                                  .DLC = 8,
+                                  .ID = 0x221,
+                                  .data = {0x41, 0x11, 0x01, 0x00, 0x00, 0x00, 0x20, 0x96}};
+  CAN_frame TESLA_SX_221_DRIVE = {.FD = false,
+                                  .ext_ID = false,
+                                  .DLC = 8,
+                                  .ID = 0x221,
+                                  .data = {0x61, 0x15, 0x01, 0x00, 0x00, 0x00, 0x20, 0xBA}};
+  CAN_frame TESLA_SX_129 = {.FD = false,
+                            .ext_ID = false,
+                            .DLC = 8,
+                            .ID = 0x129,
+                            .data = {0x21, 0x24, 0x36, 0x5F, 0x00, 0x20, 0xFF, 0x3F}};
+  CAN_frame TESLA_SX_241 = {.FD = false,
+                            .ext_ID = false,
+                            .DLC = 7,
+                            .ID = 0x241,
+                            .data = {0x3C, 0x78, 0x2C, 0x0F, 0x1E, 0x5B, 0x00}};
+  CAN_frame TESLA_SX_242 = {.FD = false, .ext_ID = false, .DLC = 2, .ID = 0x242, .data = {0x10, 0x95}};
+  CAN_frame TESLA_SX_243_1 = {.FD = false,
+                              .ext_ID = false,
+                              .DLC = 8,
+                              .ID = 0x243,
+                              .data = {0xC9, 0x00, 0xEB, 0xD4, 0x31, 0x32, 0x02, 0x00}};
+  CAN_frame TESLA_SX_243_2 = {.FD = false,
+                              .ext_ID = false,
+                              .DLC = 8,
+                              .ID = 0x243,
+                              .data = {0x08, 0x81, 0x42, 0x60, 0x92, 0x2C, 0x0E, 0x09}};
   uint8_t index_1CF = 0;
   uint8_t index_118 = 0;
   uint8_t contactor_counter = 0;

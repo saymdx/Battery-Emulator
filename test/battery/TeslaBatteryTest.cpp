@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <array>
+#include <vector>
 
 #include "../../Software/src/battery/BATTERIES.h"
 #include "../../Software/src/battery/TESLA-BATTERY.h"
@@ -1557,4 +1558,95 @@ TEST_F(TeslaBatteryTest, HtmlStringLookupsStayInsideTheTable) {
   t.BMS_state = 0x0F;  // 4-bit field, table has 10
   EXPECT_NE(DetailPage(*pack_).find("<h4>BMS State: UNKNOWN</h4>"), std::string::npos);
   memset(&t, 0, sizeof(t));
+}
+
+// ---- Model S/X: the frames of v8.7.0 ----------------------------------
+
+void clear_transmitted_frames();
+const std::vector<CAN_frame>& get_transmitted_frames();
+
+namespace {
+int CountSent(uint32_t id, int first_byte = -1) {
+  int count = 0;
+  for (const CAN_frame& frame : get_transmitted_frames()) {
+    count += frame.ID == id && (first_byte < 0 || frame.data.u8[0] == first_byte);
+  }
+  return count;
+}
+
+// `from` up to but not including `to`, called every ms as the CAN task does
+void TransmitFor(TeslaBattery& pack, unsigned long from, unsigned long to) {
+  clear_transmitted_frames();
+  for (unsigned long now = from; now < to; now++) {
+    pack.transmit_can(now);
+  }
+}
+}  // namespace
+
+TEST_F(TeslaBatteryTest, ModelSXSendsTheFramesOfV870AndOpensOnAFault) {
+  user_selected_battery_type = BatteryType::TeslaModelSX;
+  TeslaBattery pack;
+  pack.setup();
+  datalayer.system.status.inverter_allows_contactor_closing = true;
+  datalayer.system.info.equipment_stop_active = false;
+  datalayer.system.status.system_status = ACTIVE;
+
+  // Nothing until the cell voltages are known
+  pack.update_values();
+  TransmitFor(pack, 1000, 2000);
+  EXPECT_EQ(get_transmitted_frames().size(), 0u);
+
+  pack.handle_incoming_can_frame(CellMinMax(2000, 1990));
+  pack.update_values();
+  TransmitFor(pack, 2000, 3000);
+  EXPECT_EQ(CountSent(0x1CF), 100);
+  EXPECT_EQ(CountSent(0x118), 100);
+  EXPECT_EQ(CountSent(0x129), 110);
+  EXPECT_EQ(CountSent(0x221, 0x41), 20);
+  EXPECT_EQ(CountSent(0x221, 0x61), 20);
+  EXPECT_EQ(CountSent(0x241), 10);
+  EXPECT_EQ(CountSent(0x242), 10);
+  EXPECT_EQ(CountSent(0x243, 0xC9), 5);
+  EXPECT_EQ(CountSent(0x243, 0x08), 5);
+  EXPECT_EQ(get_transmitted_frames().size(), 380u) << "nothing else, above all no frame of the 3/Y";
+
+  // A fault stops the closing frames at once, before the next update_values()
+  datalayer.system.status.system_status = FAULT;
+  TransmitFor(pack, 3000, 4000);
+  EXPECT_EQ(CountSent(0x1CF) + CountSent(0x118) + CountSent(0x221, 0x61), 0);
+  EXPECT_EQ(CountSent(0x221, 0x41), 20);
+
+  // and the shutdown sequence ends the last one
+  for (int second = 0; second < 12; second++) {
+    pack.update_values();
+  }
+  TransmitFor(pack, 4000, 5000);
+  EXPECT_EQ(CountSent(0x221), 0);
+
+  // The inverter and the equipment stop do the same
+  datalayer.system.status.system_status = ACTIVE;
+  pack.update_values();
+  TransmitFor(pack, 5000, 5100);
+  EXPECT_GT(CountSent(0x221, 0x61), 0);
+  datalayer.system.info.equipment_stop_active = true;
+  TransmitFor(pack, 5100, 6000);
+  EXPECT_EQ(CountSent(0x1CF) + CountSent(0x118) + CountSent(0x221, 0x61), 0);
+  datalayer.system.info.equipment_stop_active = false;
+  datalayer.system.status.inverter_allows_contactor_closing = false;
+  TransmitFor(pack, 6000, 7000);
+  EXPECT_EQ(CountSent(0x1CF) + CountSent(0x118) + CountSent(0x221, 0x61), 0);
+}
+
+// The chassis setting is "Model 3" until somebody changes it
+TEST_F(TeslaBatteryTest, ModelSXKeepsItsLimitsWithTheDefaultChassis) {
+  user_selected_battery_type = BatteryType::TeslaModelSX;
+  user_selected_tesla_GTW_chassisType = 2;
+  datalayer.battery.info.chemistry = battery_chemistry_enum::NCA;
+  TeslaBattery pack;
+  pack.setup();
+  datalayer.battery.info.number_of_cells = 110;
+  pack.update_values();
+  EXPECT_EQ(datalayer.battery.info.chemistry, battery_chemistry_enum::NCA);
+  EXPECT_EQ(datalayer.battery.info.max_design_voltage_dV, 4600);
+  EXPECT_EQ(datalayer.battery.info.max_cell_voltage_mV, 4250);
 }
