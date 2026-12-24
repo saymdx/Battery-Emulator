@@ -12,6 +12,7 @@
 #ifdef HW_UNIFIED_S3
 #include "../../devboard/hal/board_config.h"
 #endif
+#include "../../battery/JK-BALANCER-BATTERY.h"
 #include "../../devboard/network/hostname.h"
 #include "../../devboard/network/ntp.h"
 #include "../../devboard/safety/safety.h"
@@ -19,6 +20,7 @@
 #include "../../devboard/webserver/webserver.h"
 #include "../../devboard/wifi/wifi.h"
 #include "../../inverter/INVERTERS.h"
+#include "../../shunt/CAB500.h"
 #include "../../shunt/QNHCK2-16.h"
 #include "../../shunt/Shunt.h"
 #include "../contactorcontrol/comm_contactorcontrol.h"
@@ -401,6 +403,13 @@ void init_stored_settings() {
     tempco = 0;
   }
   qnhck_zero_tempco_uV_per_C = (int16_t)tempco;
+
+  temp = settings.getUInt("CABID", 0);
+  cab500_variant = temp <= 5 ? temp : 0;
+  cab500_reversed = settings.getBool("CABREV", false);
+  temp = settings.getUInt("CABKBPS", 500);
+  cab500_kbps = temp == 125 || temp == 250 ? temp : 500;
+  jk_load_settings(settings);
 #endif  // SMALL_FLASH_DEVICE
 
   datalayer_extended.bydAtto3.auto_calibrate_soc_drift_percent =

@@ -19,7 +19,7 @@
 // uk.js shows the pages in Ukrainian. It is loaded ahead of the body, so the English is replaced
 // before it is painted. Raise UI_VERSION when uk.js or the styles in /nav.css change: browsers keep
 // both for a while, and a new address makes them fetch the new ones right after an update.
-#define UI_VERSION "5"
+#define UI_VERSION "6"
 
 #define INDEX_HTML_HEADER                                                                                                                               \
   R"rawliteral(<!doctype html><html lang=uk><head><meta charset="utf-8"><title>Battery Emulator UI Lite mod</title>)rawliteral" INDEX_HTML_FAVICON_LINK \
@@ -51,6 +51,8 @@
   "button.red{background:var(--k16)}button.red:hover{background:var(--k17)}"                                   \
   "button.go{background:#1E7F4F}button.go:hover{background:#259460}"                                           \
   "button.dk{background:var(--k3);box-shadow:inset 0 0 0 1px var(--k6)}button.dk:hover{background:var(--k13)}" \
+  ".tt{border-collapse:collapse;width:100%;font-size:15px}.tt td,.tt th{padding:8px 4px;"                      \
+  "border-bottom:1px solid var(--k6);text-align:left}"                                                         \
   "button.wide{display:block;width:100%;font-weight:700;margin-top:10px}[hidden]{display:none!important}"      \
   "select,input:not([type=checkbox]):not([type=radio]):not([type=file]){box-sizing:border-box;width:100%;"     \
   "min-width:0;min-height:44px;padding:0 10px;background:var(--k8);color:#fff;border:1px solid var(--k6);"     \

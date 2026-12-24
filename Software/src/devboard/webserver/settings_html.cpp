@@ -18,7 +18,9 @@
 #include "index_html.h"
 #include "main_page_html.h"  // SUPPORT_PHONE_DEFAULT
 #include "src/battery/BATTERIES.h"
+#include "src/battery/JK-BALANCER-BATTERY.h"
 #include "src/inverter/INVERTERS.h"
+#include "src/shunt/CAB500.h"
 #include "src/shunt/QNHCK2-16.h"
 #include "src/shunt/Shunt.h"
 
@@ -372,8 +374,8 @@ String settings_processor(const String& var, BatteryEmulatorSettingsStore& setti
 
   if (var == "BATTTYPE") {
 #ifdef HW_UNIFIED_S3
-    return options_for_board((BatteryType)settings.getUInt("BATTTYPE", (int)BatteryType::None), name_for_offered_battery,
-                             BatteryType::None);
+    return options_for_board((BatteryType)settings.getUInt("BATTTYPE", (int)BatteryType::None),
+                             name_for_offered_battery, BatteryType::None);
 #else
     return options_for_enum_with_none((BatteryType)settings.getUInt("BATTTYPE", (int)BatteryType::None),
                                       name_for_offered_battery, BatteryType::None);
@@ -513,6 +515,18 @@ String settings_processor(const String& var, BatteryEmulatorSettingsStore& setti
     return options_for_enum_with_none(
         (adc_attenuation_enum)settings.getUInt("CTATTEN", (int)adc_attenuation_enum::ADC_11db),
         name_for_adc_attenuation, adc_attenuation_enum::ADC_0db);
+  }
+
+  if (var == "JKLINK") {
+    static constexpr QnhckModelOption links[] = {{0, "Bluetooth"}, {1, "CAN"}};
+    return options_from_map(settings.getUInt("JKLINK", 0) == 1 ? 1 : 0, links);
+  }
+
+  if (var == "CABID") {
+    static constexpr QnhckModelOption variants[] = {{0, "CAB500-9 (0x3C0)"}, {1, "CAB500-1 (0x3C1)"},
+                                                    {2, "CAB500-2 (0x3C2)"}, {3, "CAB500-3 (0x3C3)"},
+                                                    {4, "CAB500-4 (0x3C4)"}, {5, "CAB500-5 (0x3C5)"}};
+    return options_from_map(settings.getUInt("CABID", 0), variants);
   }
 
   if (var == "QNHIPN") {
@@ -1416,6 +1430,18 @@ String raw_settings_processor(const String& var, BatteryEmulatorSettingsStore& s
     return settings.getBool("QNHAUTOCAL", true) ? "checked" : "";
   }
 
+  if (var == "CABREV") {
+    return settings.getBool("CABREV", false) ? "checked" : "";
+  }
+
+  if (var == "CABKBPS") {
+    return String(cab500_kbps);
+  }
+
+  if (var.startsWith("JK")) {
+    return jk_setting_value(var, settings);
+  }
+
   if (var == "QNHTC") {
     return String(settings.getInt("QNHTC", 0) / 1000.0f, 2);  // Stored in uV/°C, shown in mV/°C
   }
@@ -1698,6 +1724,83 @@ String qnhck_zero_text(uint16_t zero_mV) {
 
         function calibrateQnhZero(){if(confirm('No current may flow through the sensor while it is measured: open the contactors, or take the clamp off the cable, and wait a few seconds.\n\nMeasure its zero point now?')){var xhr=new XMLHttpRequest();
         xhr.onload=function(){if(this.status==200){document.getElementById('qnhzero').textContent=this.responseText;}alert(this.status==200?'Zero point set to '+this.responseText+'.':this.responseText);};xhr.onerror=editError;xhr.open('POST','/calibrateShuntZero',true);xhr.send();}})rawliteral"
+
+// The JK balancer battery: two rows in the battery card, and cards of its own. "&#37;" is the percent sign, which the
+// page's template would take for the start of a value.
+#define JK_BATTERY_HTML \
+  R"rawliteral(
+        <div class="if-jk">
+        <label>Зв’язок із балансирами: </label><select name='JKLINK'>
+        %JKLINK%
+        </select>
+        <label>Ємність, А·год</label><input type='number' name='JKAH' value='%JKAH%' min='1' max='2000' step='1' />
+        </div>)rawliteral"
+#define JK_CARDS_HTML \
+  R"rawliteral(
+        <div class="if-jk">
+        <div class='settings-card'><h3>Балансири</h3><button type='button' class='wide' onclick="location.href='/jk'">Балансири: пошук, комірки, калібрування</button><p>До 8 балансирів, до 24 комірок на кожному. Спершу збережіть налаштування й перезавантажте плату.</p></div>
+        <div class='settings-card'><h3>Заряд: зменшення струму</h3><div class='sg'>
+        <label>Зменшувати від SOC, &#37;</label><input type='number' name='JKCS' value='%JKCS%' min='50' max='99' step='1' />
+        <label>Струм від цього SOC, частка ємності</label><input type='number' name='JKC0' value='%JKC0%' min='0.02' max='1' step='0.01' />
+        <label>Зменшувати від напруги комірки, В</label><input type='number' name='JKCV' value='%JKCV%' min='3' max='4.2' step='0.01' />
+        <label>100 &#37; = напруга комірки, В</label><input type='number' name='JKV100' value='%JKV100%' min='3.4' max='4.2' step='0.01' />
+        <label>Знову заряджати від SOC, &#37;</label><input type='number' name='JKCR' value='%JKCR%' min='50' max='99' step='1' />
+        </div></div>
+        <div class='settings-card'><h3>Розряд: зменшення струму</h3><div class='sg'>
+        <label>Зменшувати від SOC, &#37;</label><input type='number' name='JKDS' value='%JKDS%' min='6' max='50' step='1' />
+        <label>Зупинити розряд на SOC, &#37;</label><input type='number' name='JKDE' value='%JKDE%' min='0' max='20' step='1' />
+        <label>5 &#37; = напруга комірки, В</label><input type='number' name='JKV5' value='%JKV5%' min='2.5' max='3.6' step='0.01' />
+        <label>0 &#37; = напруга комірки, В</label><input type='number' name='JKV0' value='%JKV0%' min='2.5' max='3.4' step='0.01' />
+        <label>Просідання під навантаженням</label><span class='settings-value'>до 2,7 В, не довше 5 с</span>
+        </div></div>
+        <div class='settings-card'><h3>Балансування</h3><div class='sg'>
+        <label>Починати від напруги, В</label><input type='number' name='JKBV' value='%JKBV%' min='3' max='4.2' step='0.01' />
+        <label>Звичайний струм, А</label><input type='number' name='JKBA' value='%JKBA%' min='0.3' max='2' step='0.1' />
+        <label>Підвищений струм, А</label><input type='number' name='JKBH' value='%JKBH%' min='0.3' max='2' step='0.1' />
+        <label>Підвищити, якщо різниця тримається, хв</label><input type='number' name='JKBT' value='%JKBT%' min='5' max='600' step='5' />
+        <label>Завелика різниця, мВ</label><input type='number' name='JKBD' value='%JKBD%' min='50' max='500' step='10' />
+        </div></div>
+        <div class='settings-card'><h3>Захист: контактори розмикаються</h3><div class='sg'>
+        <label>Комірка вища за</label><span class='settings-value' id=jkov>3,70 В, одразу</span>
+        <label>Комірка нижча за</label><span class='settings-value'>2,50 В, одразу</span>
+        <label>Інвертор не слухає 0 А</label><span class='settings-value'>через 1 хв</span>
+        <label>Балансир або датчик мовчить</label><span class='settings-value'>10 с – 0 А, 1 хв – розмикання</span>
+        <label>Немає ні сигналу інвертора, ні струму</label><span class='settings-value'>через 15 хв</span>
+        </div><p>Ці числа лише показані, змінити їх на сторінці не можна.</p></div>
+        </div>)rawliteral"
+#define JK_SETTINGS_STYLE \
+  R"rawliteral(
+    form .if-jk, form .if-cab { display: none; }
+    form[data-battery="64"] .if-jk, form[data-shunttype="5"] .if-cab { display: contents; }
+    form[data-battery="64"] .no-jk, form[data-battery="64"][data-jklink="0"] .no-jkbt { display: none; }
+    form[data-battery="64"] select[name=BATTCHEM] option:not([value="2"]):not([value="3"]) { display: none; }
+    .sp { gap: 6px; padding: 0; }
+    .sp button { flex: 1; padding: 8px 4px; }
+    )rawliteral"
+#define JK_SETTINGS_SCRIPT \
+  R"rawliteral(
+
+        document.addEventListener('DOMContentLoaded',function(){var c=document.querySelector('[name=BATTCHEM]'),b=document.querySelector('[name=battery]');if(!c||!b)return;
+        function limit(){document.getElementById('jkov').textContent=c.value=='2'?'4,25 В, одразу':'3,70 В, одразу';}
+        c.addEventListener('change',function(){if(b.value!='64')return;var n=c.value=='2',v=n?{JKCS:'90',JKCV:'4.10',JKV100:'4.15',JKV5:'3.30',JKV0:'3.00',JKBV:'3.90'}:{JKCS:'85',JKCV:'3.50',JKV100:'3.55',JKV5:'3.00',JKV0:'2.80',JKBV:'3.45'};
+        for(var k in v)document.querySelector('[name='+k+']').value=v[k];limit();});
+        function jk(){if(b.value=='64'&&c.value!='2'&&c.value!='3'){c.value='3';c.dispatchEvent(new Event('change'));}}
+        b.addEventListener('change',jk);jk();limit();});
+        function cabSpeed(k){if(!confirm('Змінити швидкість датчика на '+k+' кбіт/с? Контактори мають бути розімкнені.'))return;var o=document.getElementById('cabstate');
+        fetch('/cab500Speed?kbps='+k,{method:'POST'}).then(function(r){return r.text().then(function(t){if(!r.ok){alert(t);return;}o.textContent='Змінюю…';
+        var w=setInterval(function(){fetch('/cab500Speed').then(function(r){return r.text();}).then(function(t){if(t!='busy'){clearInterval(w);o.textContent={done:'Готово, '+k+' кбіт/с',notfound:'Датчик не знайдено на жодній швидкості',refused:'Датчик не прийняв команду',unverified:'Датчик не відповів після зміни'}[t]||t;}});},1000);});}).catch(editError);})rawliteral"
+#define CAB500_SETTINGS_HTML \
+  R"rawliteral(
+        <div class="if-cab">
+        <label>Варіант датчика: </label><select name='CABID'>
+        %CABID%
+        </select>
+        <label>Змінити напрямок струму: </label>
+        <input type='checkbox' name='CABREV' value='on' %CABREV% />
+        <label>Швидкість CAN датчика, зараз %CABKBPS%</label>
+        <span class='settings-value sp' data-h=cabspeed><button type='button' onclick='cabSpeed(125)'>125</button><button type='button' onclick='cabSpeed(250)'>250</button><button type='button' onclick='cabSpeed(500)'>500</button></span>
+        <label></label><span class='settings-value' id='cabstate'></span>
+        </div>)rawliteral"
 #else
 #define CHARGER_SETTINGS_HTML ""
 #define CHARGER_SETTINGS_STYLE ""
@@ -1708,7 +1811,18 @@ String qnhck_zero_text(uint16_t zero_mV) {
 #define QNHCK_SETTINGS_HTML ""
 #define QNHCK_SETTINGS_STYLE ""
 #define QNHCK_SETTINGS_SCRIPT ""
+#define JK_BATTERY_HTML ""
+#define JK_CARDS_HTML ""
+#define JK_SETTINGS_STYLE ""
+#define JK_SETTINGS_SCRIPT ""
+#define CAB500_SETTINGS_HTML ""
 #endif  // SMALL_FLASH_DEVICE
+
+// What check_temperature_limits() in safety.cpp does
+#define TEMPERATURE_CARD_HTML \
+  R"rawliteral(
+        <div class='settings-card needs-hw'><h3>Температури</h3><table class='tt'><tr><th>Батарея<th>Заряд<th>Розряд</tr><tr><td>нижче 5 °C<td>0 А<td>0 А</tr><tr><td>5–10 °C<td>0 А<td>50 &#37;</tr><tr><td>10–15 °C<td>50 &#37;<td>50 &#37;</tr><tr><td>15–35 °C<td>повний<td>повний</tr><tr><td>35–45 °C<td>20 &#37;<td>повний</tr><tr><td>45–50 °C<td>0 А<td>спадає до 0</tr><tr><td>понад 50 °C<td colspan=2>контактори розмикаються</tr></table><p>Частка найбільшого струму з налаштувань. Однаково для всіх батарей. Якщо сама батарея дозволяє менше, діє менше.</p></div>
+        )rawliteral"
 
 #ifndef SMALL_FLASH_DEVICE
 // BMW i3 SOC Havrla selector, end-of-charge power and charge ramp shift, left out on small flash devices together with the calculation

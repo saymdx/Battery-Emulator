@@ -36,6 +36,12 @@ bool change_can_speed(CAN_Interface interface, CAN_Speed speed) {
   return true;
 }
 
+CAN_Speed configured_can_speed(CAN_Interface interface) {
+  return CAN_Speed::CAN_SPEED_500KBPS;
+}
+
+void set_configured_can_speed(CAN_Interface interface, const CanReceiver* receiver, CAN_Speed speed) {}
+
 void stop_can() {}
 
 void restart_can() {}

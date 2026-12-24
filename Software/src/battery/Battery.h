@@ -68,6 +68,7 @@ enum class BatteryType {
   FiskerOcean = 61,
   Fiat500e = 62,
   FordF150Lightning = 63,
+  JkBalancers = 64,
   Highest
 };
 
@@ -187,6 +188,15 @@ class Battery {
      signals with LB_FRLYON. The GPIO contactor control waits for it before closing anything for this
      pack. Batteries without such a signal always allow it. */
   virtual bool contactors_may_close() { return true; }
+
+#ifndef SMALL_FLASH_DEVICE
+  /* True while the integration itself wants the contactors open, for a battery without a BMS that could ask for it.
+     The GPIO contactor control opens them at once, and closes them again when it is over and the battery allows it. */
+  virtual bool contactors_must_open() { return false; }
+#endif  // SMALL_FLASH_DEVICE
+
+  // False for an integration that does not read the temperature: 0 °C is then no reading
+  virtual bool reports_temperature() { return true; }
 
   /* True for a battery whose BMS is told about each relay as it closes, and that starts over as if they had
      opened when a BMS reset cuts its power with them kept closed (Nissan LEAF). The contactor control then

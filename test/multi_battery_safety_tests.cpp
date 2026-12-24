@@ -48,6 +48,7 @@ class MultiBatterySafetyTest : public ::testing::Test {
 
     for (DATALAYER_BATTERY_TYPE* pack : packs()) {
       pack->status.voltage_dV = 3700;
+      pack->status.temperature_min_dC = pack->status.temperature_max_dC = 200;
       pack->status.real_soc = 5000;
       pack->status.cell_max_voltage_mV = 3800;
       pack->status.cell_min_voltage_mV = 3750;

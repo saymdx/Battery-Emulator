@@ -110,6 +110,25 @@
     "bydmancal": "Ці значення запише кнопка «Калібрувати SOC» нижче. Автоматичне калібрування їх перезаписує. Див. [Manual SOC and capacity calibration](battery/byd_vehicle_atto_3_seal_tang_dolphin_song_and_more/#manual-soc-and-capacity-calibration).",
     "bydiso": "Поки батарея бачить пробій ізоляції, вона не почне заряд із власним завершенням. Вимкнення контролю не усуває сам пробій! Див. [Insulation monitor and native charging](battery/byd_vehicle_atto_3_seal_tang_dolphin_song_and_more/#insulation-monitor-and-native-charging).",
     "hwports": "Every port type this firmware supports. Ports showing as not enabled are disabled in the config file, the ones showing as not configured are not present in the file. What each port does and how to set it up is in the [Port reference](setup/software/unified_firmware/#port-reference). For advanced scenarios, download the backup, edit it by hand and upload it back.",
-    "hwupload": "You can download ready-made configuration files for a variety of boards and pin layouts from [Compatible boards](setup/software/unified_firmware/#compatible-boards)."
+    "hwupload": "You can download ready-made configuration files for a variety of boards and pin layouts from [Compatible boards](setup/software/unified_firmware/#compatible-boards).",
+    "JKLINK": "Bluetooth: до 8 балансирів, проводів зв’язку не треба, плата сама їх називає й налаштовує. CAN: лише для балансирів, що його мають; номер на шині кожного задається в застосунку JK, плата лише читає.",
+    "JKAH": "Ємність однієї комірки, А·год. За нею датчик струму рахує SOC.",
+    "JKCS": "До цього SOC струм повний. Далі він стає часткою ємності з наступного поля і плавно спадає до 0 А на 100 %.",
+    "JKC0": "0.1 для батареї 100 А·год = 10 А. Якщо найбільший струм у налаштуваннях менший, діє він.",
+    "JKCV": "Від цієї напруги найвищої комірки струм теж спадає до 0 А. Діє менше з двох обмежень.",
+    "JKV100": "Коли найвища комірка дійде до цієї напруги при малому струмі, SOC = 100 %, а заряд 0 А.",
+    "JKCR": "Після 100 % заряд не починається, доки SOC не впаде до цього значення.",
+    "JKDS": "До цього SOC струм повний. Далі плавно спадає.",
+    "JKDE": "Плата просить 0 А. Близько 1 А на власне споживання інвертора дозволено.",
+    "JKV5": "Напруга найнижчої комірки без великого навантаження.",
+    "JKV0": "Напруга найнижчої комірки без великого навантаження.",
+    "JKBV": "Нижче цієї напруги різниця між комірками оманлива, тому балансири чекають.",
+    "JKBA": "Записується у всі балансири.",
+    "JKBH": "Вмикається, коли різниця не зменшується, потім повертається звичайний.",
+    "JKBT": "Скільки чекати зі звичайним струмом.",
+    "JKBD": "Вище 50 % SOC заряд зменшується до 20 %. Нижче 50 % розряд 0 А.",
+    "CABID": "Напис на етикетці датчика.",
+    "CABREV": "Увімкніть, якщо під час заряду показує розряд.",
+    "cabspeed": "З заводу 500. Якщо на тому самому порту інший пристрій, швидкість має бути як у нього; з балансирами по CAN це 250."
   }
 }

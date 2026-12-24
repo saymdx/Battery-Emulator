@@ -691,6 +691,22 @@ static uint32_t init_native_can(CAN_Speed speed, gpio_num_t tx_pin, gpio_num_t r
 }
 
 // Change the speed of the given CAN interface. Returns true if successful.
+#ifndef SMALL_FLASH_DEVICE
+CAN_Speed configured_can_speed(CAN_Interface interface) {
+  auto it = can_receivers.find(interface);
+  return it != can_receivers.end() ? it->second.speed : CAN_Speed::CAN_SPEED_500KBPS;
+}
+
+void set_configured_can_speed(CAN_Interface interface, const CanReceiver* receiver, CAN_Speed speed) {
+  auto range = can_receivers.equal_range(interface);
+  for (auto it = range.first; it != range.second; ++it) {
+    if (it->second.receiver == receiver) {
+      it->second.speed = speed;
+    }
+  }
+}
+#endif  // SMALL_FLASH_DEVICE
+
 bool change_can_speed(CAN_Interface interface, CAN_Speed speed) {
   if (interface == CAN_Interface::CAN_NATIVE && settingsespcan != nullptr) {
     // Reinitialize the native CAN interface with the new speed

@@ -48,6 +48,7 @@
 #include "hardware_html.h"
 #include "help_js.h"
 #include "html_escape.h"
+#include "jk_page.h"
 #include "main_page_html.h"
 #include "settings_save.h"
 #if __has_include("uk_js_autogen.h")
@@ -701,6 +702,9 @@ void init_webserver() {
   });
 
   register_save_settings_routes(server);
+#ifndef SMALL_FLASH_DEVICE
+  register_jk_routes(server);
+#endif  // SMALL_FLASH_DEVICE
 
   auto update_string = [](const char* route, std::function<void(String)> setter,
                           std::function<bool(String)> validator = nullptr) {

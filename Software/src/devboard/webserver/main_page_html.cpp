@@ -682,7 +682,7 @@ static void append_info_card(CheckedHtml& content) {
     content += "<span>вимірювання: ";
     content += datalayer.system.info.shunt_protocol;
 #ifndef SMALL_FLASH_DEVICE
-    if (user_selected_shunt_type == ShuntType::Qnhck2_16) {
+    if (user_selected_shunt_type == ShuntType::Qnhck2_16 || user_selected_shunt_type == ShuntType::Cab500) {
       // Whether its reading is what the inverter gets: running, calibrated and within range
       content += " " + tick_mark(datalayer.shunt.available);
     }

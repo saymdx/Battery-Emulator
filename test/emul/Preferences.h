@@ -9,15 +9,18 @@ class Preferences {
  public:
   Preferences() {}
 
-  bool begin(const char* name, bool readOnly = false, const char* partition_label = NULL);
-  void end();
-  bool clear();
+  bool begin(const char* name, bool readOnly = false, const char* partition_label = NULL) { return true; }
+  void end() {}
+  bool clear() { return true; }
 
   size_t putInt(const char* key, int32_t value) { return 0; }
   size_t putUInt(const char* key, uint32_t value) { return 0; }
   size_t putBool(const char* key, bool value) { return 0; }
   size_t putString(const char* key, const char* value) { return 0; }
   size_t putString(const char* key, String value) { return 0; }
+
+  size_t putBytes(const char* key, const void* value, size_t len) { return 0; }
+  size_t getBytes(const char* key, void* buf, size_t maxLen) { return 0; }
 
   bool isKey(const char* key) { return false; }
   bool remove(const char* key) { return true; }

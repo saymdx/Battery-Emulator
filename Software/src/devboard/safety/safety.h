@@ -23,6 +23,15 @@ extern bool battery_detected;
 extern bool battery2_detected;
 extern bool battery3_detected;
 
+extern bool inverter_detected;
+
+// What the temperatures of a pack leave of the user's largest current, in percent. The same for every battery type.
+struct TemperatureLimit {
+  uint8_t charge = 100;
+  uint8_t discharge = 100;
+};
+extern TemperatureLimit temperature_limits[3];
+
 extern void store_settings_equipment_stop();
 
 void update_machineryprotection(uint32_t currentMillis);

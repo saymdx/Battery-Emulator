@@ -37,6 +37,7 @@
 #include "HYUNDAI-IONIQ-28-BATTERY.h"
 #include "IMIEV-CZERO-ION-BATTERY.h"
 #include "JAGUAR-IPACE-BATTERY.h"
+#include "JK-BALANCER-BATTERY.h"
 #include "KIA-64FD-BATTERY.h"
 #include "KIA-E-GMP-BATTERY.h"
 #include "KIA-HYUNDAI-64-BATTERY.h"
@@ -80,7 +81,8 @@ std::vector<BatteryType> supported_battery_types() {
   return {
       BatteryType::None,     BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX,
 #ifdef HW_LILYGO2CAN
-      BatteryType::VolvoSpa, BatteryType::FordMachE,    BatteryType::FordF150Lightning, BatteryType::BydAtto3,
+      BatteryType::VolvoSpa, BatteryType::FordMachE,    BatteryType::FordF150Lightning,
+      BatteryType::BydAtto3, BatteryType::JkBalancers,
 #endif  // HW_LILYGO2CAN
   };
 #else
@@ -186,6 +188,10 @@ const char* name_for_battery_type(BatteryType type) {
       return ImievCZeroIonBattery::Name;
     case BatteryType::JaguarIpace:
       return JaguarIpaceBattery::Name;
+#ifndef SMALL_FLASH_DEVICE
+    case BatteryType::JkBalancers:
+      return JkBalancerBattery::Name;
+#endif
     case BatteryType::KiaEGmp:
       return KiaEGmpBattery::Name;
     case BatteryType::KiaHyundai64:
@@ -321,6 +327,8 @@ Battery* create_battery(BatteryType type) {
       return new FordF150LightningBattery();
     case BatteryType::BydAtto3:
       return new BydAttoBattery();
+    case BatteryType::JkBalancers:
+      return new JkBalancerBattery();
 #endif  // HW_LILYGO2CAN
     default:
       return nullptr;
@@ -383,6 +391,10 @@ Battery* create_battery(BatteryType type) {
       return new ImievCZeroIonBattery();
     case BatteryType::JaguarIpace:
       return new JaguarIpaceBattery();
+#ifndef SMALL_FLASH_DEVICE
+    case BatteryType::JkBalancers:
+      return new JkBalancerBattery();
+#endif
     case BatteryType::Kia64FD:
       return new Kia64FDBattery();
     case BatteryType::KiaEGmp:
@@ -541,6 +553,9 @@ bool battery_detects_capacity(BatteryType type) {
     case BatteryType::GrowattLv:
     case BatteryType::HyundaiIoniq28:
     case BatteryType::JaguarIpace:
+#ifndef SMALL_FLASH_DEVICE
+    case BatteryType::JkBalancers:
+#endif
     case BatteryType::KiaHyundai64:
     case BatteryType::KiaHyundaiHybrid:
     case BatteryType::Meb:
@@ -575,6 +590,7 @@ bool battery_supports_chemistry_selection(BatteryType type) {
   switch (type) {
     // Voltage limits switch between LFP and other chemistries
     case BatteryType::GeelySea:
+    case BatteryType::JkBalancers:
     case BatteryType::MgGen1:
     case BatteryType::TeslaModel3Y:
     // The chemistry of the pack behind it is unknown to the integration

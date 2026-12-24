@@ -2,6 +2,7 @@
 #include "../devboard/hal/hal.h"
 #include "../inverter/INVERTERS.h"
 #include "BMW-SBOX.h"
+#include "CAB500.h"
 #include "QNHCK2-16.h"
 #include "Shunt.h"
 
@@ -39,6 +40,10 @@ void setup_shunt() {
       return;
     case ShuntType::Qnhck2_16:
       shunt = new Qnhck2_16Shunt();
+      shunt->setup();
+      return;
+    case ShuntType::Cab500:
+      shunt = new Cab500Shunt();
       shunt->setup();
       return;
 #endif  // SMALL_FLASH_DEVICE
@@ -82,6 +87,8 @@ extern const char* name_for_shunt_type(ShuntType type) {
       return "Custom Clamp";
     case ShuntType::Qnhck2_16:
       return board_has_shunt_adc_pin() ? Qnhck2_16Shunt::Name : nullptr;
+    case ShuntType::Cab500:
+      return Cab500Shunt::Name;
 #endif  // SMALL_FLASH_DEVICE
     default:
       return nullptr;

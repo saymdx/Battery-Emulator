@@ -1,0 +1,240 @@
+#include <gtest/gtest.h>
+
+#include <Arduino.h>
+
+#include "../../Software/src/battery/BATTERIES.h"
+#include "../../Software/src/battery/JK-BALANCER-BATTERY.h"
+#include "../../Software/src/communication/contactorcontrol/comm_contactorcontrol.h"
+#include "../../Software/src/datalayer/datalayer.h"
+#include "../../Software/src/devboard/utils/events.h"
+#include "../../Software/src/shunt/Shunt.h"
+
+enum SeqState { DISCONNECTED, START_PRECHARGE, PRECHARGE, POSITIVE, PRECHARGE_OFF, COMPLETED, SHUTDOWN_REQUESTED };
+extern SeqState contactorStatus;
+
+// Two groups of 16 and 14 cells
+class JkBalancerBatteryTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    datalayer = DataLayer();
+    init_events();
+    set_millis64(1000000);
+    now = 1000000;
+    for (int i = 0; i < JK_BALANCERS; i++) {
+      jk_balancers.places[i] = JkPlace{};
+      jk_balancers.readings[i] = JkReading{};
+    }
+    jk_balancers.wanted = JkWanted{};
+    user_selected_jk_can = false;
+    user_selected_jk_trust_meter = false;
+    user_selected_battery_chemistry = battery_chemistry_enum::LFP;
+    user_selected_battery_type = BatteryType::JkBalancers;
+    user_selected_inverter_offgrid = true;
+    user_selected_shunt_type = ShuntType::Cab500;
+    datalayer.shunt.available = true;
+    datalayer.shunt.replaces_battery_current = true;
+    datalayer.battery_settings.max_user_set_charge_dA = 500;
+    datalayer.battery_settings.max_user_set_discharge_dA = 1000;
+    BatteryEmulatorSettingsStore settings(true);
+    jk_load_settings(settings);
+    jk = new JkBalancerBattery();
+    battery = jk;
+    jk->setup();
+    place(0, 16);
+    place(1, 14);
+  }
+  void TearDown() override {
+    user_selected_battery_type = BatteryType::None;
+    user_selected_shunt_type = ShuntType::None;
+    user_selected_inverter_offgrid = false;
+    contactor_control_enabled = false;
+    contactorStatus = DISCONNECTED;
+  }
+  void place(int i, uint8_t cells) {
+    jk_balancers.places[i].used = 1;
+    jk_balancers.places[i].cells = cells;
+    talks[i] = cells;
+  }
+  void second(int seconds = 1) {
+    for (int s = 0; s < seconds; s++) {
+      now += 1000;
+      set_millis64(now);
+      for (int i = 0; i < JK_BALANCERS; i++) {
+        if (talks[i]) {
+          JkReading& r = jk_balancers.readings[i];
+          r.connected = true;
+          r.heard_ms = now;
+          r.seen = (1UL << talks[i]) - 1;
+          for (int c = 0; c < talks[i]; c++) {
+            r.mV[c] = mV;
+          }
+          r.has_temperature = true;
+          r.temperature_dC = 200 + i * 10;
+        }
+      }
+      jk->update_values();
+    }
+  }
+  uint64_t now = 0;
+  uint16_t mV = 3300;
+  int talks[JK_BALANCERS] = {};
+  JkBalancerBattery* jk = nullptr;
+};
+
+TEST_F(JkBalancerBatteryTest, NothingBeforeAllAreThere) {
+  talks[1] = 0;
+  second(5);
+  EXPECT_TRUE(jk->contactors_must_open());
+  EXPECT_EQ(datalayer.battery.status.max_charge_power_W, 0u);
+  talks[1] = 13;  // One cell too few
+  second(5);
+  EXPECT_TRUE(jk->contactors_must_open());
+  talks[1] = 14;
+  second(5);
+  EXPECT_FALSE(jk->contactors_must_open());
+}
+
+TEST_F(JkBalancerBatteryTest, GroupsAddUp) {
+  second(120);
+  EXPECT_EQ(datalayer.battery.info.number_of_cells, 30);
+  EXPECT_EQ(datalayer.battery.status.voltage_dV, 990);
+  EXPECT_EQ(datalayer.battery.status.cell_voltages_mV[29], 3300);
+  EXPECT_EQ(datalayer.battery.status.temperature_min_dC, 200);
+  EXPECT_EQ(datalayer.battery.status.temperature_max_dC, 210);
+  EXPECT_NEAR(datalayer.battery.status.max_charge_power_W, 50 * 99, 60);
+  EXPECT_NEAR(datalayer.battery.status.max_discharge_power_W, 100 * 99, 120);
+  EXPECT_EQ(datalayer.battery.info.chemistry, battery_chemistry_enum::LFP);
+}
+
+TEST_F(JkBalancerBatteryTest, SilentBalancerStopsThenOpensThenComesBack) {
+  second(120);
+  talks[1] = 0;
+  second(12);
+  EXPECT_EQ(datalayer.battery.status.max_charge_power_W, 0u);
+  EXPECT_EQ(datalayer.battery.status.max_discharge_power_W, 0u);
+  EXPECT_FALSE(jk->contactors_must_open());
+  EXPECT_EQ(get_event_pointer(EVENT_JK_BALANCER_SILENT)->data, 2);
+  second(60);
+  EXPECT_TRUE(jk->contactors_must_open());
+  talks[1] = 14;
+  second(3);
+  EXPECT_FALSE(jk->contactors_must_open());
+  EXPECT_NE(get_event_pointer(EVENT_JK_BALANCER_SILENT)->state, EVENT_STATE_ACTIVE);
+}
+
+TEST_F(JkBalancerBatteryTest, SilentSensorStopsThenOpens) {
+  second(120);
+  datalayer.shunt.available = false;
+  second(12);
+  EXPECT_EQ(datalayer.battery.status.max_discharge_power_W, 0u);
+  second(60);
+  EXPECT_TRUE(jk->contactors_must_open());
+}
+
+TEST_F(JkBalancerBatteryTest, OvervoltageOpensAtOnceAndStaysOpen) {
+  second(120);
+  mV = 3705;
+  second(1);
+  EXPECT_TRUE(jk->contactors_must_open());
+  mV = 3300;
+  second(100);
+  EXPECT_TRUE(jk->contactors_must_open());
+  jk->user_clears_trip();
+  second(2);
+  EXPECT_FALSE(jk->contactors_must_open());
+}
+
+TEST_F(JkBalancerBatteryTest, MissingTemperatureSensorIsOnlyAWarning) {
+  second(120);
+  for (int s = 0; s < 3; s++) {
+    second(1);
+    jk_balancers.readings[0].has_temperature = false;
+    jk_balancers.readings[0].temperature_dC = 0;
+    jk->update_values();
+  }
+  EXPECT_EQ(get_event_pointer(EVENT_JK_NO_TEMPERATURE)->state, EVENT_STATE_ACTIVE);
+  EXPECT_EQ(datalayer.battery.status.temperature_min_dC, 210);
+  EXPECT_FALSE(jk->contactors_must_open());
+}
+
+TEST_F(JkBalancerBatteryTest, ContactorsFollowTheBattery) {
+  contactor_control_enabled = true;
+  contactorStatus = COMPLETED;
+  datalayer.system.status.system_status = ACTIVE;
+  datalayer.system.status.inverter_allows_contactor_closing = true;
+  second(120);
+  handle_contactors();
+  EXPECT_EQ(contactorStatus, COMPLETED);
+  mV = 3705;
+  second(1);
+  for (int i = 0; i < 300; i++) {  // The relays are off at once, and it waits before the precharge
+    now += 10;
+    set_millis64(now);
+    handle_contactors();
+    EXPECT_EQ(contactorStatus, START_PRECHARGE);
+    EXPECT_EQ(datalayer.system.status.contactors_engaged, 0);
+  }
+}
+
+TEST_F(JkBalancerBatteryTest, MultimeterMakesTheBalancersAgree) {
+  second(10);
+  EXPECT_NE(jk->user_measured(0, 52.9f), nullptr);  // Not started
+  jk->user_calibrates(true);
+  second(1);
+  EXPECT_FALSE(jk_balancers.wanted.balancing_on);
+  for (int i = 0; i < 2; i++) {
+    jk_balancers.readings[i].has_settings = true;
+    jk_balancers.readings[i].balancing_on = false;
+  }
+  EXPECT_NE(jk->user_measured(0, 60), nullptr);             // Another group
+  EXPECT_EQ(jk->user_measured(0, 52.8f * 1.01f), nullptr);  // The meter shows 1 % more...
+  second(1);
+  EXPECT_EQ(datalayer.battery.status.cell_voltages_mV[0], 3300);
+  EXPECT_EQ(jk->user_measured(1, 46.2f * 1.012f), nullptr);  // ...and this balancer 0.2 % less than the first
+  second(1);
+  EXPECT_EQ(datalayer.battery.status.cell_voltages_mV[0], 3300);
+  EXPECT_NEAR(datalayer.battery.status.cell_voltages_mV[16], 3307, 1);
+  user_selected_jk_trust_meter = true;
+  second(1);
+  EXPECT_NEAR(datalayer.battery.status.cell_voltages_mV[0], 3333, 1);
+  jk->user_forgets_measurements();
+  second(1);
+  EXPECT_EQ(datalayer.battery.status.cell_voltages_mV[16], 3300);
+  datalayer.shunt.measured_amperage_mA = 5000;
+  second(1);
+  EXPECT_NE(jk->user_measured(0, 52.8f), nullptr);  // With a current
+}
+
+TEST_F(JkBalancerBatteryTest, ReadsOverCan) {
+  user_selected_jk_can = true;
+  jk_balancers.places[1].used = 0;
+  jk_balancers.places[0].cells = 5;
+  talks[0] = talks[1] = 0;
+  auto send = [this](std::initializer_list<uint8_t> bytes) {
+    CAN_frame frame = {.FD = false, .ext_ID = false, .DLC = 8, .ID = 1, .data = {0}};
+    std::copy(bytes.begin(), bytes.end(), frame.data.u8);
+    jk->receive_can_frame(&frame);
+  };
+  for (int s = 0; s < 20; s++) {
+    second(1);
+    send({1, 0x00, 21, 0x06, 0x72, 0, 0, 5});
+    send({2, 0, 0, 0, 3, 0, 0x01, 0x2C});
+    send({3, 0, 0, 0x07, 0xD0, 1, 5, 0});
+    send({4, 0, 0x0C, 0xE4, 0x0C, 0xE5, 0x0C, 0xE6});
+    send({4, 3, 0x0C, 0xE7, 0x0C, 0xE8, 0, 0});
+  }
+  jk->update_values();
+  EXPECT_FALSE(jk->contactors_must_open());
+  EXPECT_EQ(datalayer.battery.info.number_of_cells, 5);
+  EXPECT_EQ(datalayer.battery.status.cell_voltages_mV[4], 3304);
+  EXPECT_EQ(datalayer.battery.status.temperature_max_dC, 210);
+  EXPECT_EQ(jk_balancers.readings[0].max_mA, 2000);
+}
+
+TEST_F(JkBalancerBatteryTest, StatusForThePage) {
+  second(120);
+  strcpy(jk_balancers.readings[0].name, "a\"\\\xD0");
+  const String json = jk->status_json();
+  EXPECT_NE(strstr(json.c_str(), "\"name\":\"a\\\"\\\\?\""), nullptr) << json.c_str();
+  EXPECT_NE(strstr(json.c_str(), "\"open\":0"), nullptr) << json.c_str();
+}

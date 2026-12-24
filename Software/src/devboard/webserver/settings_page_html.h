@@ -73,7 +73,7 @@
 
         function startBMSReset(){if(confirm('Cut BMS power now? Charging and discharging are paused until it is back up.')){var xhr=new XMLHttpRequest();
         xhr.onload=function(){alert(this.status==200?'BMS Power reset started.':this.responseText);};xhr.onerror=editError;xhr.open('POST','/startBMSReset',true);xhr.send();}}
-)rawliteral" QNHCK_SETTINGS_SCRIPT R"rawliteral(
+)rawliteral" QNHCK_SETTINGS_SCRIPT JK_SETTINGS_SCRIPT R"rawliteral(
         function editTeslaBalAct(){var value=prompt('Enable or disable forced LFP balancing. Makes the battery charge to 101percent. This should be performed once every month, to keep LFP batteries balanced. Ensure battery is fully charged before enabling, and also that you have enough sun or grid power to feed power into the battery while balancing is active. Enter 1 for enabled, 0 for disabled');if(value!==null){if(value==0||value==1){var xhr=new 
         XMLHttpRequest();xhr.onload=editComplete;xhr.onerror=editError;xhr.open('GET','/TeslaBalAct?value='+value,true);xhr.send();}}else{alert('Invalid value. Please enter 1 or 0');}}
     
@@ -164,7 +164,7 @@
       grid-column: span 2;
     }
 
-    form .if-battery, form .if-inverter, form .if-shunt { display: contents; }
+    form .if-battery, form .if-inverter, form .if-shunt, form .no-jk, form .no-jkbt { display: contents; }
     form[data-battery="0"] .if-battery { display: none; }
     form[data-inverter="0"] .if-inverter { display: none; }    
     form[data-shunttype="0"] .if-shunt { display: none; }
@@ -172,7 +172,7 @@
     /* Shunt types the selected battery/inverter can't use.
        Rules are generated at runtime from the shunt capability predicates. */
     %SHUNTCAPCSS%
-    )rawliteral" CHARGER_SETTINGS_STYLE CTCLAMP_SETTINGS_STYLE QNHCK_SETTINGS_STYLE R"rawliteral(
+    )rawliteral" CHARGER_SETTINGS_STYLE CTCLAMP_SETTINGS_STYLE QNHCK_SETTINGS_STYLE JK_SETTINGS_STYLE R"rawliteral(
 
     form .if-cbms { display: none; }
     form[data-battery="6"] .if-cbms,
@@ -627,9 +627,11 @@
         </div>
 
         <div class="if-battery">
+        <div class="no-jkbt">
         <label for='BATTCOMM'>Battery interface: </label><select name='BATTCOMM' id='BATTCOMM'>
         %BATTCOMM%
         </select>
+        </div>
 
         <div class="if-nissan">
             <label for='CHGSTARQ'>Balancing strategy: </label>
@@ -645,7 +647,7 @@
         %BATTCHEM%
         </select>
         </div>
-        </div>
+        </div>)rawliteral" JK_BATTERY_HTML R"rawliteral(
 
         <div class="if-pylon-battery">
         <label>Pylon CAN baudrate (kbps): </label>
@@ -713,6 +715,7 @@
         </div>
         </div>
 
+)rawliteral" JK_CARDS_HTML TEMPERATURE_CARD_HTML R"rawliteral(
         <div class="settings-card needs-hw">
       <h3>Inverter config</h3>
       <div class='sg'>
@@ -820,6 +823,7 @@
         <label>Ramp up charge limits gradually:</label>
         <input type='checkbox' name='LOWPASSFILTER' value='on' %LOWPASSFILTER% />
 
+        <div class='no-jk'>
         <label>Charge power tapering based on SOC:</label>
         <input type='checkbox' name='CHGTAPERSOC' value='on' %CHGTAPERSOC% %CHGTAPERMANDATORY% />
 
@@ -831,6 +835,8 @@
         <label>Float charge power, W: </label>
         <input type='number' name='CHGTAPERFLOOR' value="%CHGTAPERFLOOR%"
         min="0" max="2000" step="10" />
+        </div>
+
         </div>
 
         <label>Allow longer CAN timeout: </label>
@@ -856,7 +862,7 @@
         <label>Interface: </label><select name='SHUNTCOMM'>
         %SHUNTCOMM%
         </select>
-        </div>)rawliteral" CTCLAMP_SETTINGS_HTML QNHCK_SETTINGS_HTML R"rawliteral(
+        </div>)rawliteral" CTCLAMP_SETTINGS_HTML QNHCK_SETTINGS_HTML CAB500_SETTINGS_HTML R"rawliteral(
         </div>
 
         </div>

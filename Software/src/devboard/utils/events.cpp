@@ -288,6 +288,11 @@ void init_events(void) {
   events.entries[EVENT_ZERO_CHARGE_IGNORED].level = EVENT_LEVEL_ERROR;
   events.entries[EVENT_ZERO_DISCHARGE_IGNORED].level = EVENT_LEVEL_ERROR;
   events.entries[EVENT_CELL_DEVIATION_CRITICAL].level = EVENT_LEVEL_ERROR;
+  events.entries[EVENT_TEMPERATURE_LIMITS_CURRENT].level = EVENT_LEVEL_INFO;
+  events.entries[EVENT_JK_CONTACTORS_OPEN].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_JK_BALANCER_SILENT].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_JK_NO_TEMPERATURE].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_CURRENT_SENSOR_MISSING].level = EVENT_LEVEL_WARNING;
 }
 
 void set_event(EVENTS_ENUM_TYPE event, int16_t data) {
@@ -602,10 +607,22 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
     case EVENT_ZERO_CHARGE_IGNORED:
       return "Inverter kept charging for a minute although 0 A was requested. Contactors opened until restart.";
     case EVENT_ZERO_DISCHARGE_IGNORED:
-      return "Battery nearly empty and still being discharged although 0 A was requested. Contactors opened until "
-             "restart.";
+      return "Battery nearly empty, too cold or too hot, and still being discharged although 0 A was requested. "
+             "Contactors opened until restart.";
     case EVENT_CELL_DEVIATION_CRITICAL:
       return "Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!";
+    case EVENT_TEMPERATURE_LIMITS_CURRENT:
+      return "Battery too cold or too warm for full current. It is allowed less until that changes.";
+#ifndef SMALL_FLASH_DEVICE
+    case EVENT_JK_CONTACTORS_OPEN:
+      return "JK balancers: the contactors stay open. The reason is on the Balancers page.";
+    case EVENT_JK_BALANCER_SILENT:
+      return "A JK balancer is silent or sees another number of cells than set. Its number is in the data column.";
+    case EVENT_JK_NO_TEMPERATURE:
+      return "A JK balancer has no temperature sensor.";
+    case EVENT_CURRENT_SENSOR_MISSING:
+      return "The current sensor is silent or reports a fault. Check its power and CAN wiring!";
+#endif  // SMALL_FLASH_DEVICE
     case EVENT_INVERTER_REBOOT_DECLINED:
       return "Inverter asked the emulator to restart, but the request was declined. "
              "Enable 'Accept reboot command from inverter' in the settings if you want to allow it next time.";

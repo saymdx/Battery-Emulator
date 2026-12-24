@@ -9,6 +9,7 @@
 
 class ChademoBattery : public CanBattery {
  public:
+  bool reports_temperature() override { return false; }
   ChademoBattery() {
     pin2 = esp32hal->CHADEMO_PIN_2();
     pin10 = esp32hal->CHADEMO_PIN_10();

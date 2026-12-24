@@ -18,10 +18,10 @@ struct JkConfig {
   float stop_soc = 5;        // Nothing below
   float v5 = 3.00f;          // Lowest cell at 5 % and at 0 %, without a large load
   float v0 = 2.80f;
-  uint16_t imbalance_mV = 200;
+  float imbalance_mV = 200;
   float balance_A = 0.3f;
   float balance_high_A = 2.0f;
-  uint16_t balance_wait_min = 30;
+  float balance_wait_min = 30;
   float balance_start_V = 3.45f;  // The balancers do nothing below
   bool has_sensor = false;        // A current sensor is configured
   float trip_high_V() const { return lfp ? 3.70f : 4.25f; }

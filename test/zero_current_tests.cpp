@@ -21,6 +21,7 @@ class ZeroCurrentTest : public ::testing::Test {
     battery3_detected = false;
     user_selected_inverter_offgrid = false;
     datalayer.battery.status.voltage_dV = 3700;
+    datalayer.battery.status.temperature_min_dC = datalayer.battery.status.temperature_max_dC = 200;
     datalayer.battery.status.cell_max_voltage_mV = 3800;
     datalayer.battery.status.cell_min_voltage_mV = 3750;
     run(1, 5000, 0);  // Releases the counters an earlier test left

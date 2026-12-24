@@ -347,6 +347,16 @@ static void run_contactors() {
       return;  // A fault scenario latches the contactor control. It is not possible to recover without a powercycle (and investigation why fault occured)
     }
 
+#ifndef SMALL_FLASH_DEVICE
+    // The battery wants them open, now and at any step of closing. Unlike a fault this doesn't latch
+    if ((contactorStatus != DISCONNECTED) && (battery != nullptr) && battery->contactors_must_open()) {
+      if (contactorStatus != START_PRECHARGE) {
+        dbg_contactors("OPEN (battery request)");
+      }
+      contactorStatus = DISCONNECTED;
+    }
+#endif  // SMALL_FLASH_DEVICE
+
     // After that, check if we are OK to start turning on the battery
     if (contactorStatus == DISCONNECTED) {
       set(prechargePin, OFF);

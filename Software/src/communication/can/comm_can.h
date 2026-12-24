@@ -72,4 +72,11 @@ void restart_can();
 // Change the speed of the CAN interface. Returns true if successful.
 bool change_can_speed(CAN_Interface interface, CAN_Speed speed);
 
+#ifndef SMALL_FLASH_DEVICE
+// The speed the interface runs at when nobody changes it: that of the first receiver registered on it
+CAN_Speed configured_can_speed(CAN_Interface interface);
+// Another speed for one receiver from now on, without touching the interface
+void set_configured_can_speed(CAN_Interface interface, const CanReceiver* receiver, CAN_Speed speed);
+#endif  // SMALL_FLASH_DEVICE
+
 #endif

@@ -22,6 +22,7 @@ static bool battery_empty_event_fired = false;
 #define HYSTERESIS_OFFSET_DV 20
 #define ZERO_CURRENT_TOLERANCE_DA 1      // A request for 0 A is ignored when more than 0.1 A flows
 #define ZERO_CURRENT_IGNORED_SECONDS 60  // for this long
+#define STANDBY_CURRENT_DA 10            // What an inverter in standby may take for itself
 #define EMPTY_BATTERY_SOC_PPTT 300       // Below 3 % real SOC nothing may live on the battery any more
 #define CELL_DEVIATION_CRITICAL_SECONDS 10
 #define CELL_HYSTERESIS_MV 20  // Re-allow charge only once max cell drops this far below limit (avoids chatter at knee)
@@ -113,6 +114,73 @@ static void check_battery_temperatures(uint32_t currentMillis) {
     } else {
       clear_event(EVENT_BATTERY_TEMP_DEVIATION_HIGH, number);
     }
+  }
+}
+
+TemperatureLimit temperature_limits[3];
+
+// Active from here, until the temperature is back by margin_dC
+static bool with_hysteresis(bool active, int distance_dC, int margin_dC) {
+  return distance_dC > 0 || (active && distance_dC > -margin_dC);
+}
+
+/* The coldest sensor decides about the cold, the hottest about the heat:
+     below 5 °C    nothing, discharge again from 7 °C
+     5 to 10 °C    no charge (again from 12 °C), half the discharge
+     10 to 15 °C   half of both
+     35 to 45 °C   a fifth of the charge
+     45 to 50 °C   no charge (again below 43 °C), discharge falls to nothing at 50 °C
+     above 50 °C   EVENT_BATTERY_OVERHEAT opens the contactors
+   In percent of the largest current the user has set. What the pack's BMS allows still counts when it is less. */
+static void apply_temperature_limits(DATALAYER_BATTERY_TYPE& pack, uint8_t index) {
+  struct State {
+    bool no_discharge, no_charge_cold, cool, warm, no_charge_hot;
+  };
+  static State states[3] = {};
+  State& s = states[index];
+  const int cold = pack.status.temperature_min_dC;
+  const int hot = pack.status.temperature_max_dC;
+  s.no_discharge = with_hysteresis(s.no_discharge, 50 - cold, 20);
+  s.no_charge_cold = with_hysteresis(s.no_charge_cold, 100 - cold, 20);
+  s.cool = with_hysteresis(s.cool, 150 - cold, 10);
+  s.warm = with_hysteresis(s.warm, hot - 350, 10);
+  s.no_charge_hot = with_hysteresis(s.no_charge_hot, hot - 449, 20);
+
+  TemperatureLimit& limit = temperature_limits[index];
+  limit.charge = (s.no_charge_cold || s.no_charge_hot || s.no_discharge) ? 0 : (s.warm ? 20 : (s.cool ? 50 : 100));
+  limit.discharge = s.no_discharge ? 0 : (s.cool ? 50 : 100);
+  if (hot > 450) {
+    const int left = hot >= 500 ? 0 : (500 - hot) * 2;
+    limit.discharge = left < limit.discharge ? left : limit.discharge;
+  }
+
+  auto apply = [&pack](uint32_t& power_W, uint8_t percent, uint16_t cap_dA) {
+    const uint32_t cap_W = current_cap_to_power_W((uint16_t)((uint32_t)cap_dA * percent / 100), pack.status.voltage_dV);
+    if (percent < 100 && cap_W < power_W) {
+      power_W = cap_W;
+    }
+  };
+  apply(pack.status.max_charge_power_W, limit.charge, effective_charge_cap_dA());
+  apply(pack.status.max_discharge_power_W, limit.discharge, effective_discharge_cap_dA());
+}
+
+static void check_temperature_limits() {
+  Battery* const integrations[3] = {battery, battery2, battery3};
+  DATALAYER_BATTERY_TYPE* const packs[3] = {&datalayer.battery, &datalayer.battery2, &datalayer.battery3};
+  const bool heard[3] = {battery_detected, battery2_detected, battery3_detected};
+  bool limited = false;
+  for (uint8_t i = 0; i < 3; i++) {
+    if (!integrations[i] || !heard[i] || !integrations[i]->reports_temperature()) {
+      temperature_limits[i] = TemperatureLimit{};
+      continue;
+    }
+    apply_temperature_limits(*packs[i], i);
+    limited = limited || temperature_limits[i].charge < 100 || temperature_limits[i].discharge < 100;
+  }
+  if (limited) {
+    set_event(EVENT_TEMPERATURE_LIMITS_CURRENT, 0);
+  } else {
+    clear_event(EVENT_TEMPERATURE_LIMITS_CURRENT);
   }
 }
 
@@ -227,6 +295,8 @@ static bool event_active(EVENTS_ENUM_TYPE event) {
      battery is merely full: a trickle then is no danger, and a critical cell voltage opens anyway.
    - it discharges for a minute with the battery nearly empty. Before that it may, an inverter in
      standby lives on the battery.
+   - it charges or discharges for a minute with more than an inverter in standby takes while the
+     battery is too cold or too hot for it.
    Latched: open contactors stop the current, so they would close again at once. */
 static void check_zero_current_respected() {
   static uint8_t charge_seconds = 0;
@@ -248,7 +318,14 @@ static void check_zero_current_respected() {
   }
 
   const int16_t current_dA = datalayer.aggregate.current_dA;  // Positive = charging
-  if ((stop || overvoltage) && current_dA > ZERO_CURRENT_TOLERANCE_DA &&
+  bool no_charge = false;
+  bool no_discharge = false;
+  for (const TemperatureLimit& limit : temperature_limits) {
+    no_charge = no_charge || limit.charge == 0;
+    no_discharge = no_discharge || limit.discharge == 0;
+  }
+  if ((((stop || overvoltage) && current_dA > ZERO_CURRENT_TOLERANCE_DA) ||
+       (no_charge && current_dA > STANDBY_CURRENT_DA)) &&
       !datalayer.battery_settings.user_requests_forced_charging_recovery_mode) {
     if (++charge_seconds > ZERO_CURRENT_IGNORED_SECONDS) {
       charge_seconds = ZERO_CURRENT_IGNORED_SECONDS;
@@ -258,8 +335,11 @@ static void check_zero_current_respected() {
     charge_seconds = 0;
   }
 
-  if (datalayer.battery.status.max_discharge_power_W == 0 && current_dA < -ZERO_CURRENT_TOLERANCE_DA &&
-      datalayer.aggregate.real_soc < EMPTY_BATTERY_SOC_PPTT) {
+  // An empty JK balancer battery opens by itself, and closes again to be charged
+  const bool empty = datalayer.battery.status.max_discharge_power_W == 0 &&
+                     datalayer.aggregate.real_soc < EMPTY_BATTERY_SOC_PPTT &&
+                     user_selected_battery_type != BatteryType::JkBalancers;
+  if ((empty && current_dA < -ZERO_CURRENT_TOLERANCE_DA) || (no_discharge && current_dA < -STANDBY_CURRENT_DA)) {
     if (++discharge_seconds > ZERO_CURRENT_IGNORED_SECONDS) {
       discharge_seconds = ZERO_CURRENT_IGNORED_SECONDS;
       set_event_latched(EVENT_ZERO_DISCHARGE_IGNORED, current_dA);
@@ -671,6 +751,7 @@ void update_machineryprotection(uint32_t currentMillis) {
 
   // Temperature limits are shared by all batteries, so all of them are checked in one pass
   check_battery_temperatures(currentMillis);
+  check_temperature_limits();
 
   // Too many malformed CAN messages received! EVENT_CAN_CORRUPTED_WARNING is shared by
   // all batteries; evaluate them together so one battery's clean state can no longer

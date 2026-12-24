@@ -12,9 +12,9 @@
 #include <vector>
 
 #ifndef SMALL_FLASH_DEVICE
-enum class ShuntType { None = 0, BmwSbox = 1, Inverter = 2, CustomClamp = 3, Qnhck2_16 = 4, Highest };
+enum class ShuntType { None = 0, BmwSbox = 1, Inverter = 2, CustomClamp = 3, Qnhck2_16 = 4, Cab500 = 5, Highest };
 #else
-// The CHAdeMO CT clamp (3) and the QNHCK2-16 (4) are left out of the small flash devices
+// The CHAdeMO CT clamp (3), the QNHCK2-16 (4) and the CAB500 (5) are left out of the small flash devices
 enum class ShuntType { None = 0, BmwSbox = 1, Inverter = 2, Highest };
 #endif  // SMALL_FLASH_DEVICE
 enum class BatteryType;
@@ -65,11 +65,15 @@ class CanShunt : public Transmitter, CanReceiver {
  protected:
   CAN_Interface can_interface;
 
-  CanShunt() {
+  CanShunt(CAN_Speed speed = CAN_Speed::CAN_SPEED_500KBPS) {
     can_interface = can_config.shunt;
     register_transmitter(this);
-    register_can_receiver(this, can_interface);
+    register_can_receiver(this, can_interface, speed);
   }
+
+#ifndef SMALL_FLASH_DEVICE
+  void sensor_speed_changed(CAN_Speed speed) { set_configured_can_speed(can_interface, this, speed); }
+#endif  // SMALL_FLASH_DEVICE
 
   void transmit_can_frame(CAN_frame* frame) { transmit_can_frame_to_interface(frame, can_interface); }
 };

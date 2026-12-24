@@ -117,6 +117,8 @@ add_executable(tests
     ../Software/src/battery/BMW-I3-BATTERY.cpp
     ../Software/src/battery/BMW-I3-HTML.cpp
     ../Software/src/battery/JK-LOGIC.cpp
+    ../Software/src/battery/JK-BALANCERS.cpp
+    ../Software/src/battery/JK-BALANCER-BATTERY.cpp
     ../Software/src/battery/BMW-IX-BATTERY.cpp
     ../Software/src/battery/BMW-IX-HTML.cpp
     ../Software/src/battery/BMW-PHEV-BATTERY.cpp
@@ -170,6 +172,7 @@ add_executable(tests
     ../Software/src/battery/SANTA-FE-PHEV-BATTERY.cpp
     ../Software/src/shunt/Shunts.cpp
     ../Software/src/shunt/QNHCK2-16.cpp
+    ../Software/src/shunt/CAB500.cpp
     ../Software/src/battery/SIMPBMS-BATTERY.cpp
     ../Software/src/battery/SONO-BATTERY.cpp
     ../Software/src/battery/STELLANTIS-SMALL-WIDE-4x4.cpp

@@ -8,6 +8,7 @@
 #ifndef SMALL_FLASH_DEVICE  // Chargers are left out of the small flash devices
 #include "../../charger/CHARGERS.h"
 #endif  // SMALL_FLASH_DEVICE
+#include "../../battery/JK-BALANCER-BATTERY.h"
 #include "../../communication/can/comm_can.h"
 #include "../../communication/contactorcontrol/comm_contactorcontrol.h"
 #include "../../communication/equipmentstopbutton/comm_equipmentstopbutton.h"
@@ -28,19 +29,19 @@ extern bool settingsUpdated;
 
 void register_save_settings_routes(AsyncWebServer& server) {
   const char* boolSettingNames[] = {
-      "DBLBTR",        "CNTCTRL",      "CNTCTRLDBL",   "PWMCNTCTRL",     "PERBMSRESET",
-      "REMBMSRESET",   "EXTPRECHARGE", "USBENABLED",   "CANLOGUSB",      "WEBENABLED",  "WIFIAPENABLED",
-      "MQTTENABLED",   "NOINVDISC",    "HADISC",       "MQTTCELLV",      "GTWRHD",      "DIGITALHVIL",
-      "PERFPROFILE",   "INTERLOCKREQ", "SOCESTIMATED", "PYLONOFFSET",    "PYLONORDER",  "DEYEBYD",
-      "NCCONTACTOR",   "TRIBTR",       "CNTCTRLTRI",   "ESPNOWENABLED",  "PRIMOGEN24",  "LOWPASSFILTER",
-      "WEBAUTH",       "SLOWCANINV",   "CHGTAPERSOC",  "MEASURECPUTEMP", "SYSLOGEN",    "PERBMSDEFSOC",
-      "PERBMSSKIPBAL", "INVOFFGRID",   "CHGESTIMATED", "MQTTHEAP",       "HADISCFWU",   "INVACCREB",
-      "LEAFAUTOOFS",   "PARHEADROOM",  "VOLVOINSPECT",
+      "DBLBTR",       "CNTCTRL",      "CNTCTRLDBL",     "PWMCNTCTRL", "PERBMSRESET",   "REMBMSRESET",
+      "EXTPRECHARGE", "USBENABLED",   "CANLOGUSB",      "WEBENABLED", "WIFIAPENABLED", "MQTTENABLED",
+      "NOINVDISC",    "HADISC",       "MQTTCELLV",      "GTWRHD",     "DIGITALHVIL",   "PERFPROFILE",
+      "INTERLOCKREQ", "SOCESTIMATED", "PYLONOFFSET",    "PYLONORDER", "DEYEBYD",       "NCCONTACTOR",
+      "TRIBTR",       "CNTCTRLTRI",   "ESPNOWENABLED",  "PRIMOGEN24", "LOWPASSFILTER", "WEBAUTH",
+      "SLOWCANINV",   "CHGTAPERSOC",  "MEASURECPUTEMP", "SYSLOGEN",   "PERBMSDEFSOC",  "PERBMSSKIPBAL",
+      "INVOFFGRID",   "CHGESTIMATED", "MQTTHEAP",       "HADISCFWU",  "INVACCREB",     "LEAFAUTOOFS",
+      "PARHEADROOM",  "VOLVOINSPECT",
 #ifndef SMALL_FLASH_DEVICE
-      "CTINVERT",
+      "CTINVERT",     "CABREV",
 #endif  // SMALL_FLASH_DEVICE
 #ifdef SDCARD
-      "SDLOGENABLED",  "CANLOGSD",
+      "SDLOGENABLED", "CANLOGSD",
 #endif  // SDCARD
   };
 
@@ -54,12 +55,13 @@ void register_save_settings_routes(AsyncWebServer& server) {
       "CHGTAPERSTART", "CHGTAPERFLOOR", "SYSLOGPORT", "SYSLOGFAC",  "PERBMSRESETH",
 #ifndef SMALL_FLASH_DEVICE
       "CTVNOM",        "CTANOM",        "QNHIPN",     "QNHVO",      "BMWI3SOCHAVR", "BMWI3ENDCHGW",  "BMWI3RAMPMV",
+      "CABID",         "JKLINK",
 #endif  // SMALL_FLASH_DEVICE
   };
 
   const char* stringSettingNames[] = {
-      "APPASSWORD", "HOSTNAME", "MQTTSERVER", "MQTTUSER", "MQTTPASSWORD", "HTTPUSER", "HTTPPASS",
-      "HADISCTOPIC", "SYSLOGIP", "ESPNOWMACS",
+      "APPASSWORD", "HOSTNAME", "MQTTSERVER",  "MQTTUSER", "MQTTPASSWORD",
+      "HTTPUSER",   "HTTPPASS", "HADISCTOPIC", "SYSLOGIP", "ESPNOWMACS",
 #ifndef SMALL_FLASH_DEVICE
       "GIVSERIAL",
 #endif  // SMALL_FLASH_DEVICE
@@ -200,6 +202,8 @@ void register_save_settings_routes(AsyncWebServer& server) {
           } else if (p->name() == "CTATTEN") {
             auto type = static_cast<adc_attenuation_t>(atoi(p->value().c_str()));
             settings.saveUInt("CTATTEN", (int)type);
+          } else if (jk_save_setting(p->name(), p->value(), settings)) {
+            // Done, it was one of the JK balancer battery's
           } else if (p->name() == "QNHTC") {
             // Entered in mV/°C with two decimals and signed, stored in uV/°C. 0 is off, and removed.
             const int16_t tempco = qnhck_tempco_uV_per_C(p->value().toFloat());

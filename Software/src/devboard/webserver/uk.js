@@ -451,8 +451,13 @@ Successfully communicating with charger. Charger detected!|Зв’язок із 
 Charger not sending messages via CAN for the last 60 seconds. Check wiring!|Зарядний 60 секунд не надсилає даних по CAN. Перевірте дроти!
 Successfully communicating with inverter. Inverter detected!|Зв’язок з інвертором є. Інвертор виявлено!
 Inverter kept charging for a minute although 0 A was requested. Contactors opened until restart.|Інвертор понад хвилину заряджав, хоча дозволено 0 А. Контактори розімкнено до перезапуску.
-Battery nearly empty and still being discharged although 0 A was requested. Contactors opened until restart.|Батарея майже порожня, а розряд триває, хоча дозволено 0 А. Контактори розімкнено до перезапуску.
+Battery nearly empty, too cold or too hot, and still being discharged although 0 A was requested. Contactors opened until restart.|Батарея майже порожня, надто холодна або надто гаряча, а розряд триває, хоча дозволено 0 А. Контактори розімкнено до перезапуску.
 Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!|Завеликий розбаланс комірок. Контактори розімкнено до перезапуску. Перевірте батарею!
+Battery too cold or too warm for full current. It is allowed less until that changes.|Батарея надто холодна або надто тепла для повного струму. Поки це так, дозволено менше.
+JK balancers: the contactors stay open. The reason is on the Balancers page.|JK балансири: контактори розімкнені. Причина на сторінці «Балансири».
+A JK balancer is silent or sees another number of cells than set. Its number is in the data column.|Балансир JK мовчить або бачить не стільки комірок, скільки задано. Його номер у стовпці даних.
+A JK balancer has no temperature sensor.|Балансир JK не має датчика температури.
+The current sensor is silent or reports a fault. Check its power and CAN wiring!|Датчик струму мовчить або повідомляє про несправність. Перевірте його живлення й CAN!
 Inverter not sending messages via CAN. Check wiring!|Інвертор не надсилає даних по CAN. Перевірте дроти!
 Contactors sticking/welded. Inspect battery with caution!|Контактори залипли або приварилися. Обережно перевірте батарею!
 Battery decided to open contactors. Inspect battery!|Батарея сама розімкнула контактори. Перевірте батарею!
