@@ -454,7 +454,11 @@ static void append_device(String& out, int index, const Device& d, uint32_t now)
     out += ",\"age\":" + String(now - d.last_cells_ms) + ",\"balanceA\":" + number(c.balanceA, 3) +
            ",\"balancing\":" + String(c.balancing);
     if (c.hasBms) {
-      out += ",\"t\":[" + temperature(c.mosC) + "," + temperature(c.t1C) + "," + temperature(c.t2C) + "]";
+      // A JK_DZ11B2A24S has one sensor and sends exactly 0 for the other two
+      const bool one_sensor = jkIsBalancerModel(d.info.model) == 1 && c.mosC == 0 && c.t2C == 0;
+      const String missing = "null";
+      out += ",\"t\":[" + (one_sensor ? missing : temperature(c.mosC)) + "," + temperature(c.t1C) + "," +
+             (one_sensor ? missing : temperature(c.t2C)) + "]";
     }
     out += ",\"v\":[";
     for (int i = 0; i < c.cellCount; i++) {

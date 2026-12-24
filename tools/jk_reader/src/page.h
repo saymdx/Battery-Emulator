@@ -54,7 +54,7 @@ function device(d){
     const g=el('div','cells');d.v.forEach((v,i)=>{const e=el('div','cell'+(i===lo&&lo!==hi?' low':i===hi&&lo!==hi?' high':''));
       e.append(el('span','',(i+1)+(i===lo&&lo!==hi?' найнижча':i===hi&&lo!==hi?' найвища':'')),el('b','',num(v,3)));e.title='Опір дроту '+num(d.r[i],3)+' Ом';g.append(e)});c.append(g);
   }else if(d.v)c.append(el('div','warn','Балансир не бачить комірок.'));
-  if(d.set)c.append(el('div','soft','Налаштовано в балансирі: '+d.set.cells+' комірок, старт від '+num(d.set.trigger*1000,0)+' мВ, до '+num(d.set.max,1)+' А, балансування '+(d.set.on?'увімкнено':'вимкнено')));
+  if(d.set)c.append(el('div','soft','Налаштовано в балансирі: '+d.set.cells+' комірок, старт від '+num(d.set.start,2)+' В і різниці '+num(d.set.trigger*1000,0)+' мВ, до '+num(d.set.max,1)+' А, балансування '+(d.set.on?'увімкнено':'вимкнено')));
   c.append(el('div','soft','Зв\'язок: '+(d.connected?'сигнал '+d.rssi+' дБм, ':'')+'оновлення '+num(d.interval/1000,1)+' с, найдовша пауза '+num(d.maxInterval/1000,1)+' с, отримано '+d.frames+', пошкоджено '+d.bad+', обривів '+d.drops));
   return c}
 function total(list){
