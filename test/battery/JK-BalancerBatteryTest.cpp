@@ -356,3 +356,30 @@ TEST(JkLevelsTest, DifferentGroupsGetDifferentAmounts) {
   jk_level_plan(there, close, 200, Ah);
   EXPECT_EQ(Ah[0], 0);  // A percent and a half isn't worth it
 }
+
+// A group of a smaller capacity falls behind towards the bottom, but is as full as the others at the top
+TEST_F(JkBalancerBatteryTest, SmallerGroupIsNotComparedLowDown) {
+  second(100);
+  for (int cycle = 0; cycle < 2; cycle++) {
+    for (mV = 3300; mV > 2950; mV -= 10) {
+      lower[1] = (3300 - mV) / 2;
+      second(20);
+    }
+    EXPECT_EQ(jk_balancers.places[1].compared, cycle);  // Nothing at first, then what the full charge showed
+    EXPECT_EQ(jk->advice().length(), 0u);
+    for (; mV < 3300; mV += 10) {
+      lower[1] = (3300 - mV) / 2;
+      second(20);
+    }
+    EXPECT_EQ(jk->advice().length(), 0u);
+    lower[1] = 0;
+    for (; mV < 3552; mV += 10) {
+      second(5);
+    }
+    mV = 3552;
+    second(5);
+    EXPECT_EQ(jk_balancers.places[1].compared, 1);
+    EXPECT_EQ(jk_balancers.places[0].level, jk_balancers.places[1].level);
+    EXPECT_EQ(jk->advice().length(), 0u);
+  }
+}

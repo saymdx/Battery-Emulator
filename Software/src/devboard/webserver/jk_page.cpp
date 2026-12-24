@@ -63,6 +63,7 @@ else if(b.lvOff)s='<span class=bad><b>Вимкніть розрядник</b>: '
 else s='розрядник працює, лишилося '+tm(t-b.lvS/3600);
 h+='<div class=bl><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span><b>'+pad(b.n)+'</b> '+s+'</span><button class="'+(on?'red':'go')+'" onclick="act(\'level\',\'&n='+b.n+'&v='+(on?0:1)+'\')">'+(on?'Завершити':'Почати')+'</button></div>'+(on||!b.want?'':'<small>Напруга зупинки на розряднику '+(b.want*(j.lfp?3:3.5)).toFixed(0)+' В</small>')+'</div>'});
 if(todo.length)h+='<p class=why>Під’єднуйте розрядник до силових клем групи через запобіжник, коли контактори розімкнені. Увімкнули його – натисніть «Почати», вимкнули – «Завершити». Чи вистачило, покаже наступний повний заряд.</p>';
+if(L.known)h+='<p class=why>Групи порівнюються лише майже повними. Різниця напруг на розрядженій батареї не враховується.</p>';
 h+='<div class=bl><div class=r style="align-items:center"><span>Струм розрядника, А</span><input id=lvA type=text inputmode=decimal style="width:92px" value="'+L.A+'" onchange="dev()"></div>';
 if(W){cap=Math.floor(1000/W)/10;h+='<small'+(L.A*W>120?' class=bad':'')+'>Це до '+Math.round(L.A*W)+' Вт.'+(L.A*W>120?' Для приладу на 150 Вт забагато, поставте до '+cap+' А.':'')+'</small>'}
 put('lev',h+'</div>')}
