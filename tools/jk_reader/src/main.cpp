@@ -1,6 +1,7 @@
 // Reads up to eight JK (Jikong) active balancers over Bluetooth and shows them on a web page.
 // It writes two settings, only when asked to on the page: balancing on or off,
-// the number of cells, and its name.
+// the number of cells, and its name; and, once the chemistry is chosen there, from what voltage and with what
+// current it balances.
 
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -25,6 +26,12 @@ static const uint32_t SCAN_MS = 15000;
 static const uint8_t REG_CELL_COUNT = 0x1C;
 static const uint8_t REG_BALANCING = 0x1F;
 static const uint8_t REG_NAME = 0x9B;
+static const uint8_t REG_BALANCE_CURRENT = 0x13;  // mA
+static const uint8_t REG_START_24S = 0x26;        // mV, in the JK02_24S layout
+static const uint8_t REG_START_32S = 0x22;        // mV, in the JK02_32S layout
+
+static const uint32_t BALANCE_CURRENT_MA = 300;      // The least a JK_DZ11B2A24S takes
+static const uint32_t START_MV[] = {0, 3450, 3900};  // By chemistry: not chosen, LFP, NMC
 
 enum class WriteState : uint8_t { None, Wanted, Accepted, Refused };
 
@@ -65,6 +72,8 @@ struct Device {
   uint32_t frames;
   uint32_t bad_frames;
   uint32_t disconnects;
+  uint32_t tried_start_mv;  // Written once by itself, not again and again if the balancer refuses
+  uint32_t tried_current_ma;
   WriteState write_state;
   uint8_t write_reg;
   uint32_t write_value;
@@ -85,6 +94,7 @@ static const int MAX_FOUND = 24;
 static Device devices[MAX_DEVICES];
 static Found found[MAX_FOUND];
 static int found_count = 0;
+static uint8_t chemistry = 0;  // Index in START_MV
 static volatile bool scan_wanted = false;
 static volatile bool scan_stop_wanted = false;
 static volatile bool scanning = false;
@@ -135,6 +145,7 @@ static bool load_devices() {
   Preferences prefs;
   prefs.begin("jkreader", false);
   const size_t size = prefs.getBytes("devices", saved, sizeof(saved));
+  chemistry = prefs.getUChar("chemistry", 0) % 3;
   prefs.end();
   bool any = false;
   for (int i = 0; i < MAX_DEVICES; i++) {
@@ -275,6 +286,12 @@ static bool took_over(int index, uint8_t reg, uint32_t value) {  // With the loc
     place_name(index, name, sizeof(name));
     return strcmp(d.info.name, name) == 0;
   }
+  if (reg == REG_BALANCE_CURRENT) {
+    return (uint32_t)lroundf(d.settings.maxBalanceA * 1000) == value;
+  }
+  if (reg == REG_START_24S || reg == REG_START_32S) {
+    return (uint32_t)lroundf(d.settings.startBalanceV * 1000) == value;
+  }
   return (reg == REG_CELL_COUNT ? (uint32_t)d.settings.cellCount : (uint32_t)d.settings.balanceEnabled) == value;
 }
 
@@ -322,8 +339,14 @@ static void write_setting(int index) {
   d.write_state = accepted ? WriteState::Accepted : WriteState::Refused;
 }
 
-// Keeps the name in the list the same as in the device, and gives a new device its name
-static void follow_name(int index) {
+static void want_write(Device& d, uint8_t reg, uint32_t value) {
+  d.write_reg = reg;
+  d.write_value = value;
+  d.write_state = WriteState::Wanted;
+}
+
+// Keeps the name in the list the same as in the device, gives a new device its name, and sets up its balancing
+static void follow_device(int index) {
   Device& d = devices[index];
   Lock lock;
   if (!d.info.valid) {
@@ -333,11 +356,32 @@ static void follow_name(int index) {
     strlcpy(d.name, d.info.name, sizeof(d.name));
     save_devices();
   }
-  if (d.name_wanted && can_write(d) && d.write_state != WriteState::Wanted) {
+  if (!can_write(d) || d.write_state == WriteState::Wanted) {
+    return;
+  }
+  if (d.name_wanted) {
     d.name_wanted = false;
     if (!took_over(index, REG_NAME, 0)) {
-      d.write_reg = REG_NAME;
-      d.write_state = WriteState::Wanted;
+      want_write(d, REG_NAME, 0);
+      return;
+    }
+  }
+  const uint32_t start_mv = START_MV[chemistry];
+  if (start_mv == 0) {
+    return;
+  }
+  const uint8_t start_reg = d.layout == JkProto::JK02_24S ? REG_START_24S : REG_START_32S;
+  if (d.tried_start_mv != start_mv) {
+    d.tried_start_mv = start_mv;
+    if (!took_over(index, start_reg, start_mv)) {
+      want_write(d, start_reg, start_mv);
+      return;
+    }
+  }
+  if (d.tried_current_ma != BALANCE_CURRENT_MA) {
+    d.tried_current_ma = BALANCE_CURRENT_MA;
+    if (!took_over(index, REG_BALANCE_CURRENT, BALANCE_CURRENT_MA)) {
+      want_write(d, REG_BALANCE_CURRENT, BALANCE_CURRENT_MA);
     }
   }
 }
@@ -458,7 +502,7 @@ static void run_device(int index) {
     return;
   }
 
-  follow_name(index);
+  follow_device(index);
   if (d.write_state == WriteState::Wanted) {
     write_setting(index);
     return;
@@ -594,7 +638,10 @@ static void send_state() {
     Lock lock;
     const uint32_t now = millis();
     out = "{\"uptime\":" + String(now / 1000) + ",\"scanning\":" + (scanning || scan_wanted ? "true" : "false") +
-          ",\"max\":" + String(MAX_DEVICES) + ",\"heap\":" + String(ESP.getMinFreeHeap()) + ",\"devices\":[";
+          ",\"max\":" + String(MAX_DEVICES) + ",\"chem\":" + String(chemistry) +
+          ",\"wantA\":" + String(BALANCE_CURRENT_MA / 1000.0f, 1) +
+          ",\"wantV\":" + String(START_MV[chemistry] / 1000.0f, 2) + ",\"heap\":" + String(ESP.getMinFreeHeap()) +
+          ",\"devices\":[";
     bool first = true;
     for (int i = 0; i < MAX_DEVICES; i++) {
       if (devices[i].used && !devices[i].remove) {
@@ -717,6 +764,26 @@ static void set_setting() {
   server.send(status, "text/plain", "");
 }
 
+static void set_chemistry() {
+  const int value = server.arg("value").toInt();
+  if (value != 1 && value != 2) {
+    server.send(400, "text/plain", "");
+    return;
+  }
+  {
+    Lock lock;
+    chemistry = value;
+    for (Device& d : devices) {
+      d.tried_start_mv = d.tried_current_ma = 0;
+    }
+  }
+  Preferences prefs;
+  prefs.begin("jkreader", false);
+  prefs.putUChar("chemistry", value);
+  prefs.end();
+  server.send(200, "text/plain", "ok");
+}
+
 static void reset_counters() {
   {
     Lock lock;
@@ -801,6 +868,7 @@ void setup() {
   server.on("/api/add", HTTP_POST, add_device);
   server.on("/api/remove", HTTP_POST, remove_device);
   server.on("/api/set", HTTP_POST, set_setting);
+  server.on("/api/chemistry", HTTP_POST, set_chemistry);
   server.on("/api/reset", HTTP_POST, reset_counters);
   server.begin();
 

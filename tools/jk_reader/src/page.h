@@ -19,10 +19,12 @@ button,.btn{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(-
 button.main{background:#1d5fc4;border-color:#1d5fc4;color:#fff}button:disabled{opacity:.5}
 .found{padding:8px 0;border-top:1px solid var(--line)}summary{cursor:pointer;padding:10px 0}
 .wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 6px;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--soft);font-weight:400}th:first-child,td:first-child{text-align:left}
+.chem{margin:10px 0}.chem button{flex:1;justify-content:center}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;margin:6px 0}.check input{width:22px;height:22px;flex:none}
 .setup{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}.setup .row+.row{margin-top:8px}.setup button{min-width:44px;justify-content:center}.setup b{min-width:28px;text-align:center}
 #sys{text-align:center}</style></head><body><h1>Балансири JK по Bluetooth</h1>
 <div id="lost" class="warn" hidden>Немає зв'язку з платою. Перевірте, чи телефон під'єднаний до Wi-Fi «JK-Reader».</div>
+<div class="card"><h2>Хімія комірок</h2><div class="row chem"><button data-chem="1">LFP, залізофосфат</button><button data-chem="2">NMC</button></div><div id="chemNote" class="soft"></div></div>
 <div id="total"></div><div id="devices"></div>
 <div class="card"><div class="row"><h2>Пошук</h2><button class="main" id="scan">Шукати балансири</button></div>
 <label class="check"><input type="checkbox" id="names" checked> Давати назви JK-01, JK-02… за порядком під'єднання</label>
@@ -81,6 +83,7 @@ function setup(d){
   step.append(minus,el('b','',n),plus,save);r2.append(step);b.append(r1,r2);
   if(d.set.on)b.append(el('div','soft','Щоб змінити кількість комірок, спершу вимкніть балансування.'));
   if(seen&&seen!==d.set.cells)b.append(el('div','warn','Балансир бачить '+seen+' комірок, а налаштовано '+d.set.cells+'.'));
+  if(last&&last.wantV&&!busy&&(Math.abs(d.set.start-last.wantV)>.0015||Math.abs(d.set.max-last.wantA)>.0015))b.append(el('div','warn','Балансування ще не налаштоване під вибрану хімію: має бути від '+num(last.wantV,2)+' В, до '+num(last.wantA,1)+' А.'));
   if(d.write)b.append(el('div',d.write==='refused'?'warn':d.write==='ok'?'ok':'soft',{busy:'Записую…',ok:'Балансир підтвердив зміну.',refused:'Балансир не підтвердив зміну. Спробуйте ще раз.'}[d.write]));
   return b}
 function total(list){
@@ -102,6 +105,8 @@ addEventListener('pointerdown',()=>{held=true});
 for(const e of['pointerup','pointercancel'])addEventListener(e,()=>setTimeout(()=>{held=false},50));
 function show(s){
   last=s;
+  document.querySelectorAll('[data-chem]').forEach(b=>{const on=+b.dataset.chem===s.chem;b.className=on?'main':'';b.setAttribute('aria-pressed',on)});
+  $('chemNote').textContent=s.chem?'У кожен балансир записується: балансування від '+num(s.wantV,2)+' В, струм до '+num(s.wantA,1)+' А.':'Виберіть хімію: плата запише в кожен балансир, від якої напруги балансувати (LFP 3,45 В, NMC 3,9 В), і струм 0,3 А.';
   $('sys').textContent='Плата працює '+Math.floor(s.uptime/3600)+' год '+Math.floor(s.uptime/60)%60+' хв, найменше вільної пам\'яті '+Math.round(s.heap/1024)+' КБ';
   $('total').replaceChildren(...total(s.devices));$('devices').replaceChildren(...s.devices.map(device));
   const have=new Set(s.devices.map(d=>d.addr)),list=s.found.filter(f=>!have.has(f.addr)).sort((a,b)=>b.rssi-a.rssi),jk=list.filter(f=>f.jk),rest=list.filter(f=>!f.jk);
@@ -110,6 +115,7 @@ function show(s){
   $('hint').textContent=s.devices.length>=s.max?'Під\'єднано найбільшу кількість: '+s.max+'.':jk.length?'':s.scanning?'Це триває 15 секунд.':'Балансирів не видно. Живлення є? Застосунок JK на телефоні закрито?'}
 let busy=false;
 function load(){if(busy)return;busy=true;return fetch('/api/state',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).then(s=>{$('lost').hidden=true;if(!held)show(s)}).catch(()=>{$('lost').hidden=false}).finally(()=>{busy=false})}
-$('scan').onclick=()=>post('/api/scan');$('reset').onclick=()=>post('/api/reset');
+$('scan').onclick=()=>post('/api/scan');document.querySelectorAll('[data-chem]').forEach(b=>{b.onclick=()=>{if(confirm('Записати налаштування для '+b.textContent+' в усі під\'єднані балансири?'))post('/api/chemistry?value='+b.dataset.chem)}});
+$('reset').onclick=()=>post('/api/reset');
 load();setInterval(load,1500);
 </script></body></html>)HTML";
