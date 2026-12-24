@@ -30,6 +30,7 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 const num=(v,d)=>v==null?'—':v.toFixed(d).replace('.',',');
 const post=url=>fetch(url,{method:'POST'}).then(load).catch(()=>{});
 const STALE=5000;
+const WHY={noanswer:'Балансир не відповідає, пробую далі. Закрийте застосунок JK на телефоні: балансир тримає лише одне з\'єднання.',notjk:'Пристрій відповів, але це не схоже на балансир JK.',subscribe:'Балансир відповів, але не дозволив читати дані. Пробую ще раз.',lost:'Зв\'язок обірвався, під\'єднуюся знову.'};
 function big(items){const b=el('div','big');for(const [k,v] of items){const d=el('div');d.append(el('span','soft',k),el('b','',v));b.append(d)}return b}
 function edges(v){let lo=-1,hi=-1;v.forEach((x,i)=>{if(x>0){if(lo<0||x<v[lo])lo=i;if(hi<0||x>v[hi])hi=i}});return [lo,hi]}
 const fresh=d=>d.connected&&d.v&&d.v.length&&d.age<STALE;
@@ -39,7 +40,7 @@ function device(d){
   title.append(el('div','soft',d.addr+(d.hw?' · плата '+d.hw+', прошивка '+d.sw:'')));
   const rm=el('button','','Прибрати');rm.onclick=()=>{if(confirm('Прибрати цей балансир зі списку?'))post('/api/remove?i='+d.i)};
   head.append(title,rm);c.append(head);
-  if(!d.connected)c.append(el('div','warn','Немає зв\'язку, пробую під\'єднатися. Закрийте застосунок JK на телефоні: балансир тримає лише одне з\'єднання.'));
+  if(!d.connected)c.append(el('div','warn',(WHY[d.problem]||'Під\'єднуюся…')+(d.code?' (код '+d.code+')':'')));
   else if(!d.v)c.append(el('div','soft','Під\'єднано, чекаю на дані…'));
   else if(d.age>=STALE)c.append(el('div','warn','Дані застаріли: останні були '+Math.round(d.age/1000)+' с тому.'));
   if(d.v&&!d.sure)c.append(el('div','warn','Формат даних не розпізнано впевнено, напруги можуть бути хибні. Збережіть сирі дані кнопкою внизу.'));

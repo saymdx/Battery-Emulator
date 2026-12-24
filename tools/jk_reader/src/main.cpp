@@ -55,6 +55,8 @@ struct Device {
   uint32_t frames;
   uint32_t bad_frames;
   uint32_t disconnects;
+  const char* problem;  // Why the last connection failed or ended, for the web page
+  int problem_code;
 };
 
 struct Found {
@@ -249,13 +251,20 @@ static bool connect_device(int index) {
     d.client->setConnectionParams(24, 48, 0, 500);  // Every 30-60 ms, lost after 5 s
   }
   Serial.printf("[%d] connecting to %s\n", index + 1, d.name);
-  if (!d.client->connect(NimBLEAddress(d.addr, d.addr_type))) {
+  ble_addr_t address;  // Not NimBLEAddress(bytes, type): that one turns the bytes around
+  memcpy(address.val, d.addr, 6);
+  address.type = d.addr_type;
+  if (!d.client->connect(NimBLEAddress(address))) {
+    d.problem = "noanswer";
+    d.problem_code = d.client->getLastError();
     return false;
   }
   NimBLERemoteService* service = d.client->getService("FFE0");
   NimBLERemoteCharacteristic* characteristic = service ? service->getCharacteristic("FFE1") : nullptr;
   if (!characteristic) {
     Serial.printf("[%d] not a JK device: it has no FFE0/FFE1\n", index + 1);
+    d.problem = "notjk";
+    d.problem_code = d.client->getLastError();
     d.client->disconnect();
     return false;
   }
@@ -280,6 +289,8 @@ static bool connect_device(int index) {
         }
       });
   if (!subscribed) {
+    d.problem = "subscribe";
+    d.problem_code = d.client->getLastError();
     d.client->disconnect();
     return false;
   }
@@ -316,7 +327,9 @@ static void run_device(int index) {
   }
   const uint32_t now = millis();
   if (d.connected && !d.client->isConnected()) {
-    Serial.printf("[%d] connection lost\n", index + 1);
+    d.problem = "lost";
+    d.problem_code = d.client->getLastError();
+    Serial.printf("[%d] connection lost, code %d\n", index + 1, d.problem_code);
     d.characteristic = nullptr;
     d.next_try_ms = now;
     Lock lock;
@@ -332,7 +345,7 @@ static void run_device(int index) {
       Serial.printf("[%d] connected\n", index + 1);
       d.retry_ms = RETRY_MIN_MS;
     } else {
-      Serial.printf("[%d] no connection\n", index + 1);
+      Serial.printf("[%d] no connection: %s, code %d\n", index + 1, d.problem ? d.problem : "?", d.problem_code);
       drop_client(d);
       d.next_try_ms = millis() + d.retry_ms;
       d.retry_ms = min(d.retry_ms * 2, RETRY_MAX_MS);
@@ -423,6 +436,9 @@ static void append_device(String& out, int index, const Device& d, uint32_t now)
   out += ",\"frames\":" + String(d.frames) + ",\"bad\":" + String(d.bad_frames);
   out += ",\"drops\":" + String(d.disconnects);
   out += ",\"interval\":" + String(d.interval_ms) + ",\"maxInterval\":" + String(d.max_interval_ms);
+  if (d.problem) {
+    out += ",\"problem\":\"" + String(d.problem) + "\",\"code\":" + String(d.problem_code);
+  }
   if (d.info.valid) {
     out += ",\"model\":" + quoted(d.info.model) + ",\"hw\":" + quoted(d.info.hw) + ",\"sw\":" + quoted(d.info.sw);
   }
