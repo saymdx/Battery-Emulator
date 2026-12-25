@@ -1760,7 +1760,7 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <label>Зупинити розряд на SOC, &#37;</label><input type='number' name='JKDE' value='%JKDE%' min='0' max='20' step='1' />
         <label>5 &#37; = напруга комірки, В</label><input type='number' name='JKV5' value='%JKV5%' min='2.5' max='3.6' step='0.01' />
         <label>0 &#37; = напруга комірки, В</label><input type='number' name='JKV0' value='%JKV0%' min='2.5' max='3.4' step='0.01' />
-        <label>Просідання під навантаженням</label><span class='settings-value'>до 2,7 В, не довше 5 с</span>
+        <label>Просідання під навантаженням</label><span class='settings-value'>до 2,7 В, не довше 5&nbsp;с</span>
         </div></div>
         <div class='settings-card'><h3>Балансування</h3><div class='sg'>
         <label>Починати від напруги, В</label><input type='number' name='JKBV' value='%JKBV%' min='3' max='4.2' step='0.01' />
@@ -1772,7 +1772,7 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <div class='settings-card'><h3>Захист: контактори розмикаються</h3><div class='sg'>
         <label>Комірка вища за</label><span class='settings-value' id=jkov>3,70 В, одразу</span>
         <label>Комірка нижча за</label><span class='settings-value'>2,50 В, одразу</span>
-        <label>Інвертор не слухає 0 А</label><span class='settings-value'>через 1 хв</span>
+        <label>Інвертор не слухає 0&nbsp;А</label><span class='settings-value'>через 1 хв</span>
         <label>Балансир або датчик мовчить</label><span class='settings-value'>10 с – 0 А, 1 хв – розмикання</span>
         <label>Немає ні сигналу інвертора, ні струму</label><span class='settings-value'>через 15 хв</span>
         </div><p>Ці числа лише показані, змінити їх на сторінці не можна.</p></div>

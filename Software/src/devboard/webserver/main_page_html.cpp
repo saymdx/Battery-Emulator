@@ -809,7 +809,7 @@ static const char main_page_head[] =
 .k h2{margin:0}.k p{margin:0;padding-top:9px;border-top:1px solid var(--k6);font-size:16px;font-weight:700}
 .top{grid-area:top;gap:2px}.top h1{margin:0 0 6px;font-size:34px;line-height:38px;font-variant-numeric:tabular-nums}
 .n{display:flex;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--k6);margin-top:4px}
-#pg .n span{font-size:16px;line-height:20px;font-weight:700;color:#fff;overflow-wrap:anywhere}
+#pg .n span{font-size:16px;line-height:20px;font-weight:700;color:#fff;overflow-wrap:anywhere}#pg .n span+span{white-space:nowrap}
 .act{grid-area:act;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}#pg .act button,#pg .nav button{padding:5px 3px;font-size:13px;line-height:16px;border-radius:12px;min-width:0}
 .bats{grid-area:bat;min-width:0}.st{grid-area:st;display:flex;flex-direction:column;min-width:0}
 .bat{background:var(--k2);padding:14px 18px}#pg .w{background:#5C4300;border-color:var(--k20)}#pg .e{background:var(--k18);border-color:var(--k19)}#pg .u{background:#2B35AF}
