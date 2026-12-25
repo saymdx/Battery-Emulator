@@ -282,6 +282,7 @@
   XX(EVENT_JK_GROUPS_UNEVEN)                 \
   XX(EVENT_JK_LEVELER_OFF)                   \
   XX(EVENT_JK_WIRE_RESISTANCE)               \
+  XX(EVENT_JK_SERVICE)                       \
   XX(EVENT_DISCHARGE_STOPPED)                \
   XX(EVENT_NOF_EVENTS)
 

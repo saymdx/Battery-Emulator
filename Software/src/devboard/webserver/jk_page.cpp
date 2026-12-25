@@ -70,21 +70,33 @@ put('lev',h+'</div>')}
 function wires(b){var r=b.mOhm.filter(function(x){return x}),bad=[];if(!r.length&&!b.badW)return '';
 b.v.forEach(function(x,i){if(b.badW>>>i&1)bad.push((i+1)+(b.mOhm[i]?' ('+b.mOhm[i]+' мОм)':''))});
 return (r.length?'<small>Опір дротів '+Math.min.apply(0,r)+' – '+Math.max.apply(0,r)+' мОм</small>':'')+(bad.length?'<small class=bad>Перевірте контакт дроту комірки '+bad.join(', ')+'</small>':'')}
+function serv(j){var s=j.srv,h='<div class=bl><h3>Обслуговування</h3>',no='<button onclick="act(\'service\',\'&v=0\')">Скасувати</button>';
+if(s.on==1){h+='<p class=why>Заряд і розряд 0 А. '+(s.known?'Чекаємо, поки струм упаде нижче 1 А. Зараз '+j.A.toFixed(1)+' А.':'Плата не бачить струму. Вимкніть інвертор і підтвердьте це.')+'</p>';
+if(s.known&&s.s>60)h+='<p class="why bad">Інвертор не зупиняється. Вимкніть його вручну, контактори розімкнуться після цього самі.</p>';
+return h+'<div class=bt>'+(s.known?'':'<button class=go onclick="act(\'service\',\'&v=2\',\'Інвертор вимкнено, струму немає?\')">Інвертор вимкнено</button>')+no+'</div></div>'}
+if(j.gpio&&!s.off)return h+'<p class=why>Розмикаємо контактори…</p></div>';
+h+='<p class=why><b>'+(j.gpio?'Контактори розімкнено, можна працювати.':'Струму немає. Плата не керує контакторами, розімкніть їх самі.')+'</b> Щоб замінити балансир, натисніть біля нього «Замінити на новий». Перезапуск плати режим не вимикає.</p>';
+h+=s.bad?'<p class="why bad">Ще не гаразд: '+esc(s.bad)+'.</p>':'<p class=why>Усі балансири на зв’язку, комірки в нормі.</p>';
+if(s.notes)h+='<p class="why bad">Зверніть увагу: '+esc(s.notes)+'.</p>';
+if(j.estop)h+='<p class=why>Контактори розімкнено ще й кнопкою на головній. Після завершення натисніть там «Замкнути контактори».</p>';
+return h+'<div class=bt><button class=go'+(s.bad?' disabled':'')+' onclick="act(\'service\',\'&v=0\',\'Роботу закінчено, усе під’єднано? '+(j.gpio?'Контактори замкнуться, щойно інвертор їх попросить.':'')+'\')">'+(j.gpio?'Завершити й замкнути':'Завершити')+'</button></div></div>'}
 function show(j){level(j);
 var dt=j.max-j.min,h='<div class=r>';
 if(j.ready)h+=row('SOC',j.soc.toFixed(1)+' %')+row('Напруга',j.V.toFixed(1)+' В')+row('Струм',j.sensor?(j.sensorOk?j.A.toFixed(1)+' А':'датчик мовчить'):'немає датчика',j.sensor&&!j.sensorOk)+row('Комірки',j.min.toFixed(3)+' – '+j.max.toFixed(3)+' В')+row('Різниця',Math.round(dt*1000)+' мВ')+row('Циклів',j.cycles.toFixed(1));
 if(j.sensor)h+=row('Справжня ємність',j.cap.real?j.cap.real.toFixed(1)+' з '+j.cap.nom+' А·год':'ще не виміряна');
-h+=row('Дозволений заряд',j.chA.toFixed(1)+' А')+row('Дозволений розряд',j.dsA.toFixed(1)+' А');
+h+=row('Дозволений заряд',(j.srv?0:j.chA).toFixed(1)+' А')+row('Дозволений розряд',(j.srv?0:j.dsA).toFixed(1)+' А');
 h+=row('Контактори',j.gpio?(j.closed?'замкнені':'розімкнені'):'плата ними не керує',j.gpio&&!j.closed)+'</div>';
 var a=why(j,'chWhy',j.tCh),b=why(j,'dsWhy',j.tDs);
 if(a)h+='<p class=why>Заряд: '+a+'.</p>';if(b)h+='<p class=why>Розряд: '+b+'.</p>';
 if(j.sensor)h+='<p class=why>'+(j.cap.real?'Останній цикл показав '+j.cap.last.toFixed(1)+' А·год. <a href="#" onclick="act(\'capacity\',\'\',\'Забути виміряну ємність і рахувати за заданою?\');return false">Скинути</a>':'Ємність виміряється сама, коли батарея пройде від повної майже до порожньої або навпаки не довше ніж за 3 доби.')+'</p>';
+if(j.srv){put('sum',h+serv(j))}else{
 if(j.open)h+='<p class="why bad">Контактори: '+O[j.open]+'.</p>';
 if(j.startNo)h+='<p class="why bad">Інвертор не запущено: SOC замалий або спрацював захист.</p>';
 h+='<div class=bt>';
 if(j.open==7||j.open==8)h+='<button class=go onclick="act(\'start\',\'\',\'Замкнути контактори на 2 хвилини, щоб інвертор запустився?\')">Запустити інвертор</button>';
 if(j.open>=2&&j.open<=4)h+='<button class=red onclick="act(\'clear\',\'\',\'Причину усунено й батарею перевірено?\')">Дозволити контактори знову</button>';
-put('sum',h+'</div>');
+h+='<button onclick="act(\'service\',\'&v=1\',\'Плата зупинить заряд і розряд, дочекається нульового струму й розімкне контактори. Почати?\')">Обслуговування</button>';
+put('sum',h+'</div>')}
 var ad={},nx=1;j.list.forEach(function(b){if(b.addr)ad[b.addr]=(ad[b.addr]||0)+1});h='';
 j.list.forEach(function(b){var s,bad=true;for(;nx<b.n;nx++)h+='<div class=bl><div style="display:flex;justify-content:space-between;align-items:center"><span><b>'+pad(nx)+'</b> вільний номер</span>'+(j.can?'':'<button onclick="repl('+nx+')">Поставити новий</button>')+'</div></div>';nx=b.n+1;
 if(!b.on)s=b.problem?P[b.problem]||b.problem:'підключаємо…';else if(!b.age&&!b.seen)s='чекаємо комірки…';else if(!b.want)s='бачить '+b.seen+', впишіть кількість комірок';else if(!b.fits)s='бачить '+b.seen+', а задано '+b.want;else{s='на зв’язку';bad=false}
@@ -126,7 +138,7 @@ static const char* run_action(JkBalancerBattery& jk, const String& action, int i
   const bool changes_battery = action == "add" || action == "remove" || action == "replace" || action == "move" ||
                                action == "cells" || action == "address";
   if (changes_battery && (engaged == 1 || engaged == 3)) {
-    return "Спершу розімкніть контактори, наприклад кнопкою аварійної зупинки";
+    return "Спершу натисніть «Обслуговування» і дочекайтеся, поки контактори розімкнуться";
   }
   const bool exists = index >= 0 && index < JK_BALANCERS;
   if ((action == "remove" || action == "replace" || action == "move" || action == "cells" || action == "address" ||
@@ -173,6 +185,12 @@ static const char* run_action(JkBalancerBattery& jk, const String& action, int i
     }
     jk_balancers.wanted.write_address |= 1 << index;
     strlcpy(jk_balancers.address_result, "Записую номер…", sizeof(jk_balancers.address_result));
+  } else if (action == "service") {
+    if (value == "1") {
+      jk.user_starts_service();
+    } else {
+      return value == "2" ? jk.user_says_no_current() : jk.user_ends_service();
+    }
   } else if (action == "start") {
     jk.user_starts_inverter();
   } else if (action == "clear") {

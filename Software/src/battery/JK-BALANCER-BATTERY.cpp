@@ -43,6 +43,7 @@ const int JK_SETTINGS_COUNT = sizeof(JK_SETTINGS) / sizeof(JK_SETTINGS[0]);
 bool user_selected_jk_can = false;
 bool user_selected_jk_trust_meter = false;
 float user_selected_jk_discharger_A = 1;
+static bool service_kept = false;  // It was on at the last restart
 static JkConfig user_config;
 
 // Anything but NMC gets the lower voltages of LFP: the other way round would overcharge it
@@ -78,6 +79,7 @@ void jk_load_settings(BatteryEmulatorSettingsStore& settings) {
   }
   user_selected_jk_can = settings.getUInt("JKLINK", 0) == 1;
   user_selected_jk_trust_meter = settings.getBool("JKTRUST", false);
+  service_kept = settings.getBool("JKSERVICE", false);
   const uint32_t deciamps = settings.getUInt("JKLEVA", 10);
   user_selected_jk_discharger_A = deciamps >= 1 && deciamps <= 1000 ? deciamps / 10.0f : 1;
 }
@@ -248,6 +250,9 @@ void JkBalancerBattery::setup() {
   datalayer.battery.status.real_soc = 5000;  // Unknown for the first seconds, and nothing is allowed then
   charge_taper_soc = false;                  // It has its own
 
+  if (service_kept) {  // The board has just started, so its contactors are open. Others may not be
+    service = contactor_control_enabled ? JkService::Open : JkService::Stopping;
+  }
   jk_load_places();
   sensor_ms = millis();
 #ifdef JK_BLUETOOTH
@@ -401,6 +406,7 @@ void JkBalancerBattery::update_values() {
     discharged_Wh -= moved_Ah * V;
     discharged_Ah -= moved_Ah;
   }
+  update_service(dt);
   learn_capacity(dt, moved_Ah);
   watch_wires();
   compare_groups(now);
@@ -416,7 +422,7 @@ void JkBalancerBattery::update_values() {
   JkLock lock(jk_balancers.mutex);
   jk_balancers.wanted.start_mV = (uint16_t)lroundf(logic.config.balance_start_V * 1000);
   jk_balancers.wanted.balance_mA = (uint16_t)lroundf(out.balance_A * 1000);
-  jk_balancers.wanted.balancing_on = calibrating_ms == 0;
+  jk_balancers.wanted.balancing_on = calibrating_ms == 0 && service == JkService::Off;
 }
 
 void JkBalancerBattery::publish(uint32_t now) {
@@ -450,6 +456,10 @@ void JkBalancerBattery::publish(uint32_t now) {
   status.remaining_capacity_Wh = (uint32_t)(info.total_capacity_Wh * out.soc / 100);
   status.max_charge_power_W = (uint32_t)(out.charge_A * pack_V);
   status.max_discharge_power_W = (uint32_t)(out.discharge_A * pack_V);
+  if (service != JkService::Off) {
+    status.max_charge_power_W = 0;
+    status.max_discharge_power_W = 0;
+  }
   status.total_charged_battery_Wh = (int32_t)charged_Wh;
   status.total_discharged_battery_Wh = (int32_t)discharged_Wh;
   const float cycles = discharged_Ah / nominal_Ah;
@@ -473,9 +483,12 @@ void JkBalancerBattery::raise_events() {
     }
   };
   const JkOpen open = logic.output().open;
-  show(EVENT_JK_CONTACTORS_OPEN, open != JkOpen::None, (int16_t)open);
+  const bool working = service == JkService::Open;  // Then balancers are disconnected on purpose
+  show(EVENT_JK_SERVICE, service != JkService::Off, 0);
+  show(EVENT_JK_CONTACTORS_OPEN, open != JkOpen::None && !working, (int16_t)open);
   show(EVENT_JK_BALANCER_SILENT,
-       balancer_count > 0 && silent_balancer != 0 && (!in.complete || in.silent_ms > INTERVAL_10_S), silent_balancer);
+       !working && balancer_count > 0 && silent_balancer != 0 && (!in.complete || in.silent_ms > INTERVAL_10_S),
+       silent_balancer);
   show(EVENT_JK_NO_TEMPERATURE, in.complete && temperature_missing, 0);
 
   float Ah[JK_BALANCERS];
@@ -491,7 +504,135 @@ void JkBalancerBattery::raise_events() {
   show(EVENT_JK_WIRE_RESISTANCE, wire != 0, wire);
 }
 
+// ── Work on the battery ──
+
+bool JkBalancerBattery::current_known() const {
+  return logic.config.has_sensor && in.sensor_ms < FRESH_MS;
+}
+
+void JkBalancerBattery::update_service(float dt) {
+  static constexpr float NO_CURRENT_A = 1;  // An inverter in standby lives on it
+  static constexpr float SURE_S = 5;
+  if (service != JkService::Stopping) {
+    return;
+  }
+  service_s += dt;
+  no_current_s = current_known() && fabsf(in.current_A) < NO_CURRENT_A ? no_current_s + dt : 0;
+  const uint8_t engaged = datalayer.system.status.contactors_engaged;
+  const bool already_open = contactor_control_enabled && (engaged == 0 || engaged == 2);
+  if (already_open || no_current_s >= SURE_S) {
+    service = JkService::Open;
+  }
+}
+
+static void keep_service(bool on) {
+  BatteryEmulatorSettingsStore settings;
+  settings.saveBool("JKSERVICE", on);
+}
+
+void JkBalancerBattery::user_starts_service() {
+  if (service != JkService::Off) {
+    return;
+  }
+  no_current_s = service_s = 0;
+  service = JkService::Stopping;
+  keep_service(true);
+}
+
+const char* JkBalancerBattery::user_says_no_current() {
+  if (service != JkService::Stopping) {
+    return "Режим обслуговування зараз не чекає на це";
+  }
+  if (current_known()) {
+    return "Датчик струму працює: плата сама дочекається нуля";
+  }
+  service = JkService::Open;
+  return nullptr;
+}
+
+String JkBalancerBattery::service_problems(const JkPlace* all, const JkReading* read, String& notes) const {
+  String problems;
+  const uint32_t now = millis();
+  int count = 0;
+  float low = 10, high = 0;
+  auto add = [](String& to, const char* name, const String& what) {
+    to += String(to.length() ? "; " : "") + name + ": " + what;
+  };
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    if (!all[i].used) {
+      continue;
+    }
+    count++;
+    char name[8];
+    jk_place_name(i, name, sizeof(name));
+    const JkReading& r = read[i];
+    const uint32_t age = now - r.heard_ms;
+    const int seen = __builtin_popcount(r.seen);
+    if (!r.connected || r.heard_ms == 0 || (age > FRESH_MS && age < 0x80000000)) {
+      add(problems, name, "не на зв’язку");
+      continue;
+    }
+    if (all[i].cells == 0) {
+      add(problems, name, "впишіть кількість комірок");
+      continue;
+    }
+    if (r.seen != (1UL << all[i].cells) - 1) {
+      add(problems, name, String("бачить ") + seen + " комірок, а задано " + (int)all[i].cells);
+      continue;
+    }
+    const float ratio = correction(all, i);
+    for (int c = 0; c < all[i].cells; c++) {
+      const float V = r.mV[c] * ratio / 1000;
+      low = V < low ? V : low;
+      high = V > high ? V : high;
+      if (V > logic.config.trip_high_V() || V < JkConfig::TRIP_LOW_V) {
+        add(problems, name, String("комірка ") + (c + 1) + " має " + String(V, 3) + " В");
+      }
+    }
+    if (!r.has_temperature) {
+      add(notes, name, "немає датчика температури");
+    }
+    if (jk_bad_wires(r) != 0) {
+      add(notes, name, "поганий контакт балансувального дроту");
+    }
+  }
+  if (count == 0) {
+    problems = "Немає жодного балансира";
+  }
+  if (high > low && (high - low) * 1000 > logic.config.imbalance_mV) {
+    add(notes, "Різниця комірок", String((high - low) * 1000, 0) + " мВ");
+  }
+  if (logic.config.has_sensor && !current_known()) {
+    add(problems, "Датчик струму", "мовчить");
+  }
+  return problems;
+}
+
+const char* JkBalancerBattery::user_ends_service() {
+  if (service == JkService::Open) {
+    JkPlace all[JK_BALANCERS];
+    static JkReading read[JK_BALANCERS];  // Only the web server's task gets here
+    {
+      JkLock lock(jk_balancers.mutex);
+      memcpy(all, jk_balancers.places, sizeof(all));
+      for (int i = 0; i < JK_BALANCERS; i++) {
+        read[i] = jk_balancers.readings[i];
+      }
+    }
+    String notes;
+    if (service_problems(all, read, notes).length()) {
+      return "Ще не все гаразд. Що саме, написано вгорі сторінки";
+    }
+  }
+  service = JkService::Off;
+  keep_service(false);
+  return nullptr;
+}
+
 bool JkBalancerBattery::contactors_must_open() {
+  if (service == JkService::Open) {
+    return true;
+  }
   const JkOpen open = logic.output().open;
   if (datalayer.battery_settings.user_requests_forced_charging_recovery_mode &&
       (open == JkOpen::CellLow || open == JkOpen::Empty || open == JkOpen::NoInverter)) {
@@ -634,6 +775,9 @@ const char* JkBalancerBattery::user_sets_discharger(float amps) {
 }
 
 String JkBalancerBattery::advice() {
+  if (service != JkService::Off) {
+    return "Триває обслуговування батареї, див. сторінку «Балансири»";
+  }
   JkPlace all[JK_BALANCERS];
   {
     JkLock lock(jk_balancers.mutex);
@@ -879,6 +1023,15 @@ String JkBalancerBattery::status_json() {
   json += ",\"open\":" + String((int)out.open) +
           ",\"closed\":" + yes(contactor_control_enabled && datalayer.system.status.contactors_engaged == 1) +
           ",\"gpio\":" + yes(contactor_control_enabled) + ",\"startNo\":" + yes(start_refused);
+  if (service != JkService::Off) {
+    String notes;
+    const String problems = service_problems(all, read, notes);
+    const uint8_t engaged = datalayer.system.status.contactors_engaged;
+    json += ",\"srv\":{\"on\":" + String((int)service) + ",\"s\":" + String((int)service_s) +
+            ",\"known\":" + yes(current_known()) + ",\"off\":" + yes(engaged == 0 || engaged == 2) +
+            ",\"bad\":" + quoted(problems.c_str()) + ",\"notes\":" + quoted(notes.c_str()) + "}";
+  }
+  json += ",\"estop\":" + String(yes(datalayer.system.info.equipment_stop_active));
   json += ",\"cycles\":" + String(discharged_Ah / nominal_Ah, 1);
   json += ",\"cap\":{\"nom\":" + String(nominal_Ah, 0) + ",\"real\":" + String(capacity.capacity(), 1) +
           ",\"last\":" + String(capacity.measured(), 1) + "}";

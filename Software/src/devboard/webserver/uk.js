@@ -462,6 +462,7 @@ The groups of cells are not equally full. The Balancers page tells what to do.|�
 Switch off the discharger on a group of cells. Its number is in the data column.|Вимкніть розрядник на групі комірок. Її номер у стовпці даних.
 Bad contact of a balancing wire. The number of the JK balancer is in the data column.|Поганий контакт балансувального дроту. Номер балансира JK у стовпці даних.
 Discharging is not allowed. The pack voltage in the data column went to the inverter as the cut-off voltage.|Розряд зараз заборонено. Напругу зі стовпця даних передано інвертору як напругу зупинки розряду.
+The battery is being worked on. The contactors stay open until that is ended on the Balancers page.|Триває обслуговування батареї. Контактори будуть розімкнені, доки його не завершать на сторінці «Балансири».
 A JK balancer has no temperature sensor.|Балансир JK не має датчика температури.
 The current sensor is silent or reports a fault. Check its power and CAN wiring!|Датчик струму мовчить або повідомляє про несправність. Перевірте його живлення й CAN!
 Inverter not sending messages via CAN. Check wiring!|Інвертор не надсилає даних по CAN. Перевірте дроти!

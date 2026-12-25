@@ -433,3 +433,74 @@ TEST_F(JkBalancerBatteryTest, TellsABadWireOnlyWhenItStays) {
   second(70);
   EXPECT_NE(get_event_pointer(EVENT_JK_WIRE_RESISTANCE)->state, EVENT_STATE_ACTIVE);
 }
+
+static bool page_says(JkBalancerBattery* jk, const char* text) {
+  return std::string(jk->status_json().c_str()).find(text) != std::string::npos;
+}
+
+TEST_F(JkBalancerBatteryTest, ServiceOpensOnlyWithoutACurrent) {
+  contactor_control_enabled = true;
+  datalayer.system.status.contactors_engaged = 1;
+  datalayer.shunt.measured_amperage_mA = -20000;
+  second(5);
+  EXPECT_GT(datalayer.battery.status.max_discharge_power_W, 0u);
+  jk->user_starts_service();
+  second(300);  // The inverter doesn't care
+  EXPECT_EQ(datalayer.battery.status.max_charge_power_W, 0u);
+  EXPECT_EQ(datalayer.battery.status.max_discharge_power_W, 0u);
+  EXPECT_FALSE(jk->contactors_must_open());
+  EXPECT_NE(jk->user_says_no_current(), nullptr);
+  datalayer.shunt.measured_amperage_mA = -500;
+  second(4);
+  EXPECT_FALSE(jk->contactors_must_open());
+  second(2);
+  EXPECT_TRUE(jk->contactors_must_open());
+  datalayer.battery_settings.user_requests_forced_charging_recovery_mode = true;
+  EXPECT_TRUE(jk->contactors_must_open());
+  EXPECT_FALSE(jk_balancers.wanted.balancing_on);
+}
+
+TEST_F(JkBalancerBatteryTest, ServiceEndsOnlyWithEverythingInOrder) {
+  contactor_control_enabled = true;
+  datalayer.system.status.contactors_engaged = 0;
+  second(100);
+  jk->user_starts_service();
+  second(1);  // Already open
+  EXPECT_TRUE(jk->contactors_must_open());
+  EXPECT_EQ(get_event_pointer(EVENT_JK_SERVICE)->state, EVENT_STATE_ACTIVE);
+
+  talks[1] = 0;  // Taken out
+  jk_balancers.readings[1] = JkReading{};
+  second(200);
+  EXPECT_NE(get_event_pointer(EVENT_JK_BALANCER_SILENT)->state, EVENT_STATE_ACTIVE);
+  EXPECT_NE(jk->user_ends_service(), nullptr);
+  EXPECT_TRUE(page_says(jk, "JK-02: не на"));
+  talks[1] = 13;  // The new one, with a wire off
+  second(20);
+  EXPECT_NE(jk->user_ends_service(), nullptr);
+  EXPECT_TRUE(page_says(jk, "JK-02: бачить 13"));
+  talks[1] = 14;
+  second(600);
+  EXPECT_TRUE(jk->contactors_must_open());  // Never by itself
+  EXPECT_TRUE(page_says(jk, "\"bad\":\"\""));
+  EXPECT_EQ(jk->user_ends_service(), nullptr);
+  second(2);
+  EXPECT_FALSE(jk->contactors_must_open());
+  EXPECT_GT(datalayer.battery.status.max_charge_power_W, 0u);
+  EXPECT_TRUE(jk_balancers.wanted.balancing_on);
+}
+
+TEST_F(JkBalancerBatteryTest, ServiceWithoutASensorAsksTheUserAndCanBeCalledOff) {
+  contactor_control_enabled = true;
+  datalayer.system.status.contactors_engaged = 1;
+  second(5);
+  datalayer.shunt.available = false;
+  second(8);
+  jk->user_starts_service();
+  second(20);
+  EXPECT_FALSE(jk->contactors_must_open());
+  EXPECT_EQ(jk->user_ends_service(), nullptr);
+  jk->user_starts_service();
+  EXPECT_EQ(jk->user_says_no_current(), nullptr);
+  EXPECT_TRUE(jk->contactors_must_open());
+}

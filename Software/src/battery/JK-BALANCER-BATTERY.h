@@ -36,6 +36,10 @@ String jk_setting_value(const String& var, BatteryEmulatorSettingsStore& setting
 // Stores a value from the settings page. False if the name isn't one of these settings.
 bool jk_save_setting(const String& name, const String& value, BatteryEmulatorSettingsStore& settings);
 
+/* Work on the battery, such as a new balancer. First 0 A until nothing flows, only then the contactors open, and they
+   stay open, also over a restart, until the user ends it with every balancer there and in order. */
+enum class JkService : uint8_t { Off, Stopping, Open };
+
 class JkHtmlRenderer : public BatteryHtmlRenderer {
  public:
   String get_status_html() override;
@@ -60,6 +64,11 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   // From the web page
   void user_starts_inverter() { start_wanted = true; }
   void user_clears_trip() { clear_wanted = true; }
+  void user_starts_service();
+  // Without a current sensor only the user can tell that nothing flows
+  const char* user_says_no_current();
+  // Before the contactors are open it is called off, afterwards everything has to be in order
+  const char* user_ends_service();
   void user_forgets_capacity() { forget_capacity_wanted = true; }
   // Holds the balancers still for a comparison with a multimeter, for 30 minutes at most
   void user_calibrates(bool on);
@@ -81,6 +90,10 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   void raise_events();
   void learn_capacity(float dt, float moved_Ah);
   void watch_wires();
+  void update_service(float dt);
+  bool current_known() const;
+  // What is still wrong, a sentence for each. Notes: what doesn't hinder closing the contactors
+  String service_problems(const JkPlace* places, const JkReading* readings, String& notes) const;
   float correction(const JkPlace* places, int index) const;
   void compare_groups(uint32_t now);
   // What is to be done with each group, Ah. False: not all of them have been compared yet.
@@ -105,6 +118,9 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
 
   enum class LevelStop : uint8_t { None, Time, Voltage };
   JkLevels levels;
+  volatile JkService service = JkService::Off;
+  float no_current_s = 0;
+  float service_s = 0;
   bool was_full = false;
   JkCapacity capacity;
   float nominal_Ah = 100;  // As the user entered it. The learned one is in logic.config.

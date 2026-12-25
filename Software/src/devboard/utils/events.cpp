@@ -296,6 +296,7 @@ void init_events(void) {
   events.entries[EVENT_JK_GROUPS_UNEVEN].level = EVENT_LEVEL_INFO;
   events.entries[EVENT_JK_LEVELER_OFF].level = EVENT_LEVEL_WARNING;
   events.entries[EVENT_JK_WIRE_RESISTANCE].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_JK_SERVICE].level = EVENT_LEVEL_INFO;
   events.entries[EVENT_DISCHARGE_STOPPED].level = EVENT_LEVEL_INFO;
 }
 
@@ -631,6 +632,8 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
       return "The groups of cells are not equally full. The Balancers page tells what to do.";
     case EVENT_JK_LEVELER_OFF:
       return "Switch off the discharger on a group of cells. Its number is in the data column.";
+    case EVENT_JK_SERVICE:
+      return "The battery is being worked on. The contactors stay open until that is ended on the Balancers page.";
     case EVENT_JK_WIRE_RESISTANCE:
       return "Bad contact of a balancing wire. The number of the JK balancer is in the data column.";
     case EVENT_CURRENT_SENSOR_MISSING:
