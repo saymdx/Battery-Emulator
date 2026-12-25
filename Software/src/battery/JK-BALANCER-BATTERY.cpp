@@ -23,16 +23,16 @@ static constexpr uint32_t CAN_SEARCH_MS = 5000;
 
 const JkSettingInfo JK_SETTINGS[] = {
     {"JKAH", &JkConfig::capacity_Ah, 100, 100, 1, 2000, 0},
-    {"JKCS", &JkConfig::taper_soc, 85, 90, 50, 99, 0},
+    {"JKCS", &JkConfig::taper_soc, 90, 90, 50, 99, 0},
     {"JKC0", &JkConfig::taper_C, 0.1f, 0.1f, 0.02f, 1, 2},
-    {"JKCV", &JkConfig::taper_V, 3.50f, 4.10f, 3.0f, 4.2f, 2},
-    {"JKV100", &JkConfig::full_V, 3.55f, 4.15f, 3.4f, 4.2f, 2},
+    {"JKCV", &JkConfig::taper_V, 3.45f, 4.10f, 3.0f, 4.2f, 2},
+    {"JKV100", &JkConfig::full_V, 3.50f, 4.15f, 3.4f, 4.2f, 2},
     {"JKCR", &JkConfig::recharge_soc, 95, 95, 50, 99, 0},
     {"JKDS", &JkConfig::discharge_soc, 10, 10, 6, 50, 0},
     {"JKDE", &JkConfig::stop_soc, 5, 5, 0, 20, 0},
     {"JKV5", &JkConfig::v5, 3.00f, 3.30f, 2.5f, 3.6f, 2},
     {"JKV0", &JkConfig::v0, 2.80f, 3.00f, 2.5f, 3.4f, 2},
-    {"JKBV", &JkConfig::balance_start_V, 3.45f, 3.90f, 3.0f, 4.2f, 2},
+    {"JKBV", &JkConfig::balance_start_V, 3.40f, 3.90f, 3.0f, 4.2f, 2},
     {"JKBA", &JkConfig::balance_A, 0.3f, 0.3f, 0.3f, 2, 1},
     {"JKBH", &JkConfig::balance_high_A, 2, 2, 0.3f, 2, 1},
     {"JKBT", &JkConfig::balance_wait_min, 30, 30, 5, 600, 0},
@@ -469,6 +469,8 @@ void JkBalancerBattery::compare_groups(uint32_t now) {
       }
     }
   }
+  const bool became_full = logic.full() && !was_full;
+  was_full = logic.full();
   if (leveling() || calibrating_ms != 0) {
     return;  // Nothing to compare while something hangs on one of them
   }
@@ -477,7 +479,7 @@ void JkBalancerBattery::compare_groups(uint32_t now) {
     cells[i] = places[i].used ? places[i].cells : 0;
   }
   if (cell_count > MAX_AMOUNT_CELLS ||
-      !levels.update(logic.config, in, datalayer.battery.status.cell_voltages_mV, cells)) {
+      !levels.update(logic.config, in, became_full, datalayer.battery.status.cell_voltages_mV, cells)) {
     return;
   }
   bool changed = false;
@@ -795,7 +797,8 @@ String JkBalancerBattery::status_json() {
   json += ",\"min\":" + String(in.min_V, 3) + ",\"max\":" + String(in.max_V, 3);
   json += ",\"chA\":" + String(out.charge_A, 1) + ",\"dsA\":" + String(out.discharge_A, 1) +
           ",\"chWhy\":" + String((int)out.charge_reason) + ",\"dsWhy\":" + String((int)out.discharge_reason);
-  json += ",\"tCh\":" + String(temperature_limits[0].charge) + ",\"tDs\":" + String(temperature_limits[0].discharge);
+  json += ",\"tCh\":" + String(temperature_limits[0].charge) + ",\"tDs\":" + String(temperature_limits[0].discharge) +
+          ",\"tA\":" + String(temperature_limits[0].small_charge ? logic.config.capacity_Ah * COLD_CHARGE_C : 0, 1);
   json += ",\"open\":" + String((int)out.open) +
           ",\"closed\":" + yes(contactor_control_enabled && datalayer.system.status.contactors_engaged == 1) +
           ",\"gpio\":" + yes(contactor_control_enabled) + ",\"startNo\":" + yes(start_refused);

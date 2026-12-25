@@ -24,6 +24,7 @@ class TemperatureLimitsTest : public ::testing::Test {
     datalayer.battery.status.voltage_dV = 4000;
     datalayer.battery.status.cell_max_voltage_mV = 3800;
     datalayer.battery.status.cell_min_voltage_mV = 3750;
+    datalayer.battery.info.total_capacity_Wh = 40000;  // 100 Ah: 5 A at 5 to 10 °C
     at(25);
     reset_all_events();
   }
@@ -62,7 +63,7 @@ TEST_F(TemperatureLimitsTest, EveryBand) {
   at(12);
   expect(50, 100);
   at(7);
-  expect(0, 100);
+  expect(5, 100);
   at(4.9f);
   expect(0, 0);
   at(-20);
@@ -83,9 +84,9 @@ TEST_F(TemperatureLimitsTest, ComesBackALittleLater) {
   at(6.9f);
   expect(0, 0);
   at(7.1f);
-  expect(0, 100);
+  expect(5, 100);
   at(11.9f);
-  expect(0, 100);
+  expect(5, 100);
   at(12.1f);
   expect(50, 100);
   at(15.5f);
@@ -107,6 +108,8 @@ TEST_F(TemperatureLimitsTest, ComesBackALittleLater) {
 
 TEST_F(TemperatureLimitsTest, ColdestAndHottestSensorBothCount) {
   at(8, 40);
+  expect(5, 100);
+  at(8, 46);
   expect(0, 100);
 }
 
@@ -133,8 +136,16 @@ TEST_F(TemperatureLimitsTest, CurrentAgainstTheBanOpens) {
 }
 
 TEST_F(TemperatureLimitsTest, ChargingAColdBatteryOpens) {
-  at(7, 8, 50, 70);
+  at(7, 8, 65, 600);  // It may have 5 A
+  EXPECT_FALSE(faulted());
+  at(7, 8, 80, 70);
   EXPECT_TRUE(faulted());
+}
+
+TEST_F(TemperatureLimitsTest, UnknownCapacityGetsNothingInTheCold) {
+  datalayer.battery.info.total_capacity_Wh = 0;
+  at(7);
+  expect(0, 100);
 }
 
 TEST_F(TemperatureLimitsTest, BatteryWithoutTemperaturesIsLeftAlone) {

@@ -9,10 +9,10 @@
 struct JkConfig {
   bool lfp = true;
   float capacity_Ah = 100;
-  float taper_soc = 85;      // Full charge current up to here
+  float taper_soc = 90;      // Full charge current up to here
   float taper_C = 0.1f;      // Then this share of the capacity, falling to nothing at 100 %
-  float taper_V = 3.50f;     // The same by the highest cell...
-  float full_V = 3.55f;      // ...which is 100 % at this voltage
+  float taper_V = 3.45f;     // The same by the highest cell...
+  float full_V = 3.50f;      // ...which is 100 % at this voltage
   float recharge_soc = 95;   // Charges again from here once it was full
   float discharge_soc = 10;  // Full discharge current down to here
   float stop_soc = 5;        // Nothing below
@@ -22,7 +22,7 @@ struct JkConfig {
   float balance_A = 0.3f;
   float balance_high_A = 2.0f;
   float balance_wait_min = 30;
-  float balance_start_V = 3.45f;  // The balancers do nothing below
+  float balance_start_V = 3.40f;  // The balancers do nothing below
   bool has_sensor = false;        // A current sensor is configured
   float trip_high_V() const { return lfp ? 3.70f : 4.25f; }
   static constexpr float TRIP_LOW_V = 2.50f;
@@ -56,6 +56,7 @@ enum class JkReason : uint8_t {
   GroupTemperature,
   Ramp,
   Tripped,
+  Uneven,  // Nearly full LFP cells drift apart: slowly, so that the balancers can keep up
 };
 
 enum class JkOpen : uint8_t {
@@ -87,6 +88,7 @@ class JkLogic {
   // Once a second
   const JkOutput& update(const JkInput& in);
   const JkOutput& output() const { return out_; }
+  bool full() const { return full_; }
 
   // The state of charge kept from before a restart. Taken only if the voltages don't contradict it.
   void restore_soc(float soc) { kept_soc_ = soc; }
@@ -99,6 +101,7 @@ class JkLogic {
 
  private:
   void update_soc(const JkInput& in, float dt_s);
+  bool too_uneven(const JkInput& in, bool charging, float dt_s);
   void update_limits(const JkInput& in, float dt_s);
   void update_contactors(const JkInput& in, float dt_s);
   void update_balancing(const JkInput& in, float dt_s);
@@ -110,6 +113,8 @@ class JkLogic {
   float kept_soc_ = -1;
   float rest_s_ = 0;
   bool full_ = false;
+  bool uneven_ = false;
+  float uneven_s_ = 0;
   bool empty_ = false;
   float low_s_ = 0;
   float imbalance_s_ = 0;

@@ -294,7 +294,7 @@ TEST_F(JkBalancerBatteryTest, GroupsAreComparedWhenFull) {
   EXPECT_EQ(jk->advice().length(), 0u);
   EXPECT_NE(std::string(jk->status_json().c_str()).find("\"known\":false"), std::string::npos);
   EXPECT_NE(jk->user_levels(0, true), nullptr);
-  lower[1] = 170;  // 3.38 V while the first group is at 3.55 V
+  lower[1] = 130;  // 3.37 V while the first group is at 3.50 V
   for (mV = 3400; mV < 3552; mV += 10) {
     second(5);
   }
@@ -330,6 +330,22 @@ TEST_F(JkBalancerBatteryTest, GroupsAreComparedWhenFull) {
   EXPECT_EQ(jk->advice().length(), 0u);
 }
 
+// Cells that drift apart end the charge before the voltage does
+TEST_F(JkBalancerBatteryTest, GroupsAreComparedWhenUnevenCellsEndTheCharge) {
+  jk_balancers.places[0].compared = jk_balancers.places[1].compared = 0;
+  second(100);
+  lower[1] = 60;
+  datalayer.shunt.measured_amperage_mA = 2000;
+  mV = 3300;
+  second(5);
+  mV = 3420;
+  second(1700);
+  EXPECT_EQ(jk_balancers.places[0].compared, 0);
+  second(200);
+  EXPECT_EQ(jk_balancers.places[0].compared, 1);
+  EXPECT_GT(jk_balancers.places[0].level, jk_balancers.places[1].level + 100);
+}
+
 TEST_F(JkBalancerBatteryTest, LevelerGoesOffAtALowCell) {
   jk_balancers.places[0].compared = jk_balancers.places[1].compared = 1;
   jk_balancers.places[0].level = 10000;
@@ -352,9 +368,9 @@ TEST(JkLevelsTest, DifferentGroupsGetDifferentAmounts) {
   EXPECT_EQ(Ah[1], 0);
   EXPECT_NEAR(Ah[2], 7, 0.01);
   EXPECT_EQ(Ah[3], 0);
-  const float close[8] = {99, 98, 97.5f, 0, 0, 0, 0, 0};
+  const float close[8] = {99, 98.6f, 98.1f, 0, 0, 0, 0, 0};
   jk_level_plan(there, close, 200, Ah);
-  EXPECT_EQ(Ah[0], 0);  // A percent and a half isn't worth it
+  EXPECT_EQ(Ah[0], 0);  // Less than a percent isn't worth it
 }
 
 // A group of a smaller capacity falls behind towards the bottom, but is as full as the others at the top

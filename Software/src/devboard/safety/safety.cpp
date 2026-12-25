@@ -125,8 +125,8 @@ static bool with_hysteresis(bool active, int distance_dC, int margin_dC) {
 }
 
 /* The coldest sensor decides about the cold, the hottest about the heat:
-     below 5 °C    nothing, discharge again from 7 °C
-     5 to 10 °C    no charge (again from 12 °C), half the discharge
+     below 5 °C    nothing, again from 7 °C
+     5 to 10 °C    charge with 0.05C (until 12 °C), half the discharge
      10 to 15 °C   half of both
      35 to 45 °C   a fifth of the charge
      45 to 50 °C   no charge (again below 43 °C), discharge falls to nothing at 50 °C
@@ -134,21 +134,22 @@ static bool with_hysteresis(bool active, int distance_dC, int margin_dC) {
    In percent of the largest current the user has set. What the pack's BMS allows still counts when it is less. */
 static void apply_temperature_limits(DATALAYER_BATTERY_TYPE& pack, uint8_t index) {
   struct State {
-    bool no_discharge, no_charge_cold, cool, warm, no_charge_hot;
+    bool nothing, small_charge, cool, warm, no_charge_hot;
   };
   static State states[3] = {};
   State& s = states[index];
   const int cold = pack.status.temperature_min_dC;
   const int hot = pack.status.temperature_max_dC;
-  s.no_discharge = with_hysteresis(s.no_discharge, 50 - cold, 20);
-  s.no_charge_cold = with_hysteresis(s.no_charge_cold, 100 - cold, 20);
+  s.nothing = with_hysteresis(s.nothing, 50 - cold, 20);
+  s.small_charge = with_hysteresis(s.small_charge, 100 - cold, 20);
   s.cool = with_hysteresis(s.cool, 150 - cold, 10);
   s.warm = with_hysteresis(s.warm, hot - 350, 10);
   s.no_charge_hot = with_hysteresis(s.no_charge_hot, hot - 449, 20);
 
   TemperatureLimit& limit = temperature_limits[index];
-  limit.charge = (s.no_charge_cold || s.no_charge_hot || s.no_discharge) ? 0 : (s.warm ? 20 : (s.cool ? 50 : 100));
-  limit.discharge = s.no_discharge ? 0 : (s.cool ? 50 : 100);
+  limit.charge = (s.no_charge_hot || s.nothing) ? 0 : (s.warm ? 20 : (s.cool ? 50 : 100));
+  limit.small_charge = s.small_charge;
+  limit.discharge = s.nothing ? 0 : (s.cool ? 50 : 100);
   if (hot > 450) {
     const int left = hot >= 500 ? 0 : (500 - hot) * 2;
     limit.discharge = left < limit.discharge ? left : limit.discharge;
@@ -161,6 +162,13 @@ static void apply_temperature_limits(DATALAYER_BATTERY_TYPE& pack, uint8_t index
     }
   };
   apply(pack.status.max_charge_power_W, limit.charge, effective_charge_cap_dA());
+  // In watts, so the pack's voltage doesn't matter. A capacity that isn't known allows nothing.
+  const uint32_t small_W = (uint32_t)(pack.info.total_capacity_Wh * COLD_CHARGE_C);
+  limit.small_charge_dA =
+      s.small_charge && pack.status.voltage_dV ? (uint16_t)(small_W * 100 / pack.status.voltage_dV) : 0;
+  if (s.small_charge && small_W < pack.status.max_charge_power_W) {
+    pack.status.max_charge_power_W = small_W;
+  }
   apply(pack.status.max_discharge_power_W, limit.discharge, effective_discharge_cap_dA());
 }
 
@@ -296,7 +304,7 @@ static bool event_active(EVENTS_ENUM_TYPE event) {
    - it discharges for a minute with the battery nearly empty. Before that it may, an inverter in
      standby lives on the battery.
    - it charges or discharges for a minute with more than an inverter in standby takes while the
-     battery is too cold or too hot for it.
+     battery is too cold or too hot for it, or charges a cold one with more than it was allowed.
    Latched: open contactors stop the current, so they would close again at once. */
 static void check_zero_current_respected() {
   static uint8_t charge_seconds = 0;
@@ -320,12 +328,20 @@ static void check_zero_current_respected() {
   const int16_t current_dA = datalayer.aggregate.current_dA;  // Positive = charging
   bool no_charge = false;
   bool no_discharge = false;
+  bool small_charge = false;
+  int small_charge_dA = 0;
   for (const TemperatureLimit& limit : temperature_limits) {
     no_charge = no_charge || limit.charge == 0;
     no_discharge = no_discharge || limit.discharge == 0;
+    small_charge_dA =
+        limit.small_charge && limit.small_charge_dA > small_charge_dA ? limit.small_charge_dA : small_charge_dA;
+    small_charge = small_charge || limit.small_charge;
   }
+  // The limit is for each pack, the current is that of all of them. Inverters are a little off.
+  const int packs = 1 + (battery2_detected ? 1 : 0) + (battery3_detected ? 1 : 0);
+  const int cold_most_dA = small_charge_dA * packs * 6 / 5 + STANDBY_CURRENT_DA;
   if ((((stop || overvoltage) && current_dA > ZERO_CURRENT_TOLERANCE_DA) ||
-       (no_charge && current_dA > STANDBY_CURRENT_DA)) &&
+       (no_charge && current_dA > STANDBY_CURRENT_DA) || (small_charge && current_dA > cold_most_dA)) &&
       !datalayer.battery_settings.user_requests_forced_charging_recovery_mode) {
     if (++charge_seconds > ZERO_CURRENT_IGNORED_SECONDS) {
       charge_seconds = ZERO_CURRENT_IGNORED_SECONDS;

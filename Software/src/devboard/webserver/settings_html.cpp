@@ -1745,6 +1745,7 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <label>Зменшувати від напруги комірки, В</label><input type='number' name='JKCV' value='%JKCV%' min='3' max='4.2' step='0.01' />
         <label>100 &#37; = напруга комірки, В</label><input type='number' name='JKV100' value='%JKV100%' min='3.4' max='4.2' step='0.01' />
         <label>Знову заряджати від SOC, &#37;</label><input type='number' name='JKCR' value='%JKCR%' min='50' max='99' step='1' />
+        <label>LFP: різниця понад 50 мВ від 3,40 В</label><span class='settings-value'>0,02 ємності, через 30 хв 100 &#37;</span>
         </div></div>
         <div class='settings-card'><h3>Розряд: зменшення струму</h3><div class='sg'>
         <label>Зменшувати від SOC, &#37;</label><input type='number' name='JKDS' value='%JKDS%' min='6' max='50' step='1' />
@@ -1782,7 +1783,7 @@ String qnhck_zero_text(uint16_t zero_mV) {
 
         document.addEventListener('DOMContentLoaded',function(){var c=document.querySelector('[name=BATTCHEM]'),b=document.querySelector('[name=battery]');if(!c||!b)return;
         function limit(){document.getElementById('jkov').textContent=c.value=='2'?'4,25 В, одразу':'3,70 В, одразу';}
-        c.addEventListener('change',function(){if(b.value!='64')return;var n=c.value=='2',v=n?{JKCS:'90',JKCV:'4.10',JKV100:'4.15',JKV5:'3.30',JKV0:'3.00',JKBV:'3.90'}:{JKCS:'85',JKCV:'3.50',JKV100:'3.55',JKV5:'3.00',JKV0:'2.80',JKBV:'3.45'};
+        c.addEventListener('change',function(){if(b.value!='64')return;var n=c.value=='2',v=n?{JKCS:'90',JKCV:'4.10',JKV100:'4.15',JKV5:'3.30',JKV0:'3.00',JKBV:'3.90'}:{JKCS:'90',JKCV:'3.45',JKV100:'3.50',JKV5:'3.00',JKV0:'2.80',JKBV:'3.40'};
         for(var k in v)document.querySelector('[name='+k+']').value=v[k];limit();});
         function jk(){if(b.value=='64'&&c.value!='2'&&c.value!='3'){c.value='3';c.dispatchEvent(new Event('change'));}}
         b.addEventListener('change',jk);jk();limit();});
@@ -1821,7 +1822,7 @@ String qnhck_zero_text(uint16_t zero_mV) {
 // What check_temperature_limits() in safety.cpp does
 #define TEMPERATURE_CARD_HTML \
   R"rawliteral(
-        <div class='settings-card needs-hw'><h3>Температури</h3><table class='tt'><tr><th>Батарея<th>Заряд<th>Розряд</tr><tr><td>нижче 5 °C<td>0 А<td>0 А</tr><tr><td>5–10 °C<td>0 А<td>50 &#37;</tr><tr><td>10–15 °C<td>50 &#37;<td>50 &#37;</tr><tr><td>15–35 °C<td>повний<td>повний</tr><tr><td>35–45 °C<td>20 &#37;<td>повний</tr><tr><td>45–50 °C<td>0 А<td>спадає до 0</tr><tr><td>понад 50 °C<td colspan=2>контактори розмикаються</tr></table><p>Частка найбільшого струму з налаштувань. Однаково для всіх батарей. Якщо сама батарея дозволяє менше, діє менше.</p></div>
+        <div class='settings-card needs-hw'><h3>Температури</h3><table class='tt'><tr><th>Батарея<th>Заряд<th>Розряд</tr><tr><td>нижче 5 °C<td>0 А<td>0 А</tr><tr><td>5–10 °C<td>0,05 ємності<td>50 &#37;</tr><tr><td>10–15 °C<td>50 &#37;<td>50 &#37;</tr><tr><td>15–35 °C<td>повний<td>повний</tr><tr><td>35–45 °C<td>20 &#37;<td>повний</tr><tr><td>45–50 °C<td>0 А<td>спадає до 0</tr><tr><td>понад 50 °C<td colspan=2>контактори розмикаються</tr></table><p>0,05 ємності: 5 А для 100 А·год. Відсотки: частка найбільшого струму з налаштувань. Однаково для всіх батарей. Якщо сама батарея дозволяє менше, діє менше.</p></div>
         )rawliteral"
 
 #ifndef SMALL_FLASH_DEVICE

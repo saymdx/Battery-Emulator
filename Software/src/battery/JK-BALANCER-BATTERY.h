@@ -101,6 +101,7 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
 
   enum class LevelStop : uint8_t { None, Time, Voltage };
   JkLevels levels;
+  bool was_full = false;
   volatile uint32_t leveling_ms[JK_BALANCERS] = {};  // The discharger is on this group since then, 0 = isn't
   float leveling_Ah[JK_BALANCERS] = {};              // For so much
   LevelStop level_stop[JK_BALANCERS] = {};           // Why it has to be switched off now

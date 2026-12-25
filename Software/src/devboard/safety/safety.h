@@ -29,7 +29,11 @@ extern bool inverter_detected;
 struct TemperatureLimit {
   uint8_t charge = 100;
   uint8_t discharge = 100;
+  // Cold: no more than COLD_CHARGE_C of the capacity
+  bool small_charge = false;
+  uint16_t small_charge_dA = 0;
 };
+static constexpr float COLD_CHARGE_C = 0.05f;
 extern TemperatureLimit temperature_limits[3];
 
 extern void store_settings_equipment_stop();

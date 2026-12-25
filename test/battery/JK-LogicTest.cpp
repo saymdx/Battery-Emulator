@@ -53,27 +53,27 @@ TEST_F(JkLogicTest, VoltageEnds) {
   JkConfig c;
   EXPECT_EQ(JkLogic::soc_from_voltage(true, 2.80f, c), 0);
   EXPECT_NEAR(JkLogic::soc_from_voltage(true, 3.00f, c), 5, 0.1);
-  EXPECT_NEAR(JkLogic::soc_from_voltage(true, 3.50f, c), 95, 0.1);
-  EXPECT_EQ(JkLogic::soc_from_voltage(true, 3.55f, c), 100);
+  EXPECT_NEAR(JkLogic::soc_from_voltage(true, 3.45f, c), 95, 0.1);
+  EXPECT_EQ(JkLogic::soc_from_voltage(true, 3.50f, c), 100);
   for (bool lfp : {true, false}) {
-    c.taper_V = lfp ? 3.50f : 4.10f;
-    c.full_V = lfp ? 3.55f : 4.15f;
+    c.taper_V = lfp ? 3.45f : 4.10f;
+    c.full_V = lfp ? 3.50f : 4.15f;
     for (float v = 2.7f; v < 4.2f; v += 0.001f) {
       EXPECT_GE(JkLogic::soc_from_voltage(lfp, v + 0.001f, c), JkLogic::soc_from_voltage(lfp, v, c));
     }
   }
 }
 
-TEST_F(JkLogicTest, ChargeTapersFrom85) {
+TEST_F(JkLogicTest, ChargeTapersFrom90) {
   cells(3.34f);
-  EXPECT_NEAR(start(92.5).charge_A, 5, 0.1);  // Half of 0.1C
+  EXPECT_NEAR(start(95).charge_A, 5, 0.1);  // Half of 0.1C
   EXPECT_EQ(jk.output().charge_reason, JkReason::Soc);
 }
 
 TEST_F(JkLogicTest, StepToTheTaperTakesAMinute) {
   cells(3.34f);
   in.current_A = 100;
-  start(84.99f);
+  start(89.99f);
   float before = 100;
   for (int i = 0; i < 70; i++) {
     const float now = run().charge_A;
@@ -84,7 +84,7 @@ TEST_F(JkLogicTest, StepToTheTaperTakesAMinute) {
 }
 
 TEST_F(JkLogicTest, FullStopsAndStartsAgainFrom95) {
-  cells(3.45f, 3.56f);
+  cells(3.45f, 3.51f);
   in.current_A = 2;
   const auto& o = start(98);
   EXPECT_EQ(o.soc, 100);
@@ -101,12 +101,12 @@ TEST_F(JkLogicTest, FullStopsAndStartsAgainFrom95) {
 
 TEST_F(JkLogicTest, HighVoltageWithLargeCurrentIsNotFull) {
   start(60);
-  cells(3.45f, 3.56f);
+  cells(3.45f, 3.51f);
   in.current_A = 100;
   const auto& o = run();
   EXPECT_LT(o.soc, 61);
   EXPECT_LE(o.charge_A, 2.01f);
-  cells(3.45f, 3.58f);
+  cells(3.45f, 3.53f);
   EXPECT_EQ(run().charge_A, 0);
 }
 
@@ -178,7 +178,7 @@ TEST_F(JkLogicTest, IncompleteNeverCloses) {
 }
 
 TEST_F(JkLogicTest, IgnoredZeroOpens) {
-  cells(3.45f, 3.56f);
+  cells(3.45f, 3.51f);
   in.current_A = 5;
   start(98);
   EXPECT_EQ(run(50).open, JkOpen::None);
@@ -250,6 +250,54 @@ TEST_F(JkLogicTest, Imbalance) {
   EXPECT_LE(run(301).charge_A, 2.01f);
 }
 
+TEST_F(JkLogicTest, UnevenCellsSlowTheChargeThenEndIt) {
+  in.current_A = 5;
+  start(80);
+  cells(3.36f, 3.42f);
+  EXPECT_GT(run(25).charge_A, 50);
+  const auto& o = run(70);
+  EXPECT_NEAR(o.charge_A, 2, 0.01);
+  EXPECT_EQ(o.charge_reason, JkReason::Uneven);
+  EXPECT_NEAR(o.balance_A, 2, 0.001);
+  in.current_A = 2;
+  EXPECT_LT(run(1700).soc, 90);
+  EXPECT_EQ(run(60).soc, 100);
+  EXPECT_EQ(o.charge_A, 0);
+  EXPECT_EQ(o.open, JkOpen::None);
+}
+
+TEST_F(JkLogicTest, UnevenCellsThatComeTogetherGoOn) {
+  in.current_A = 2;
+  start(80);
+  cells(3.36f, 3.42f);
+  run(1000);
+  cells(3.39f, 3.415f);
+  const auto& o = run(100);
+  EXPECT_GT(o.charge_A, 50);
+  EXPECT_LT(o.soc, 90);
+}
+
+TEST_F(JkLogicTest, UnevenCellsDoNotMatterElsewhere) {
+  in.current_A = 5;
+  start(20);
+  cells(3.10f, 3.25f);  // Low down
+  EXPECT_LT(run(3000).soc, 30);
+  EXPECT_NE(jk.output().charge_reason, JkReason::Uneven);
+  cells(3.36f, 3.42f);
+  in.current_A = -5;  // Not charging
+  EXPECT_LT(run(3000).soc, 30);
+  cells(3.36f, 3.42f);
+  in.current_A = 5;
+  run(20);
+  cells(3.40f, 3.42f);  // Only a moment
+  run(5);
+  EXPECT_NE(jk.output().charge_reason, JkReason::Uneven);
+  nmc();
+  cells(3.70f, 3.80f);
+  run(3000);
+  EXPECT_NE(jk.output().charge_reason, JkReason::Uneven);
+}
+
 TEST_F(JkLogicTest, Counting) {
   start(50);
   in.current_A = -100;
@@ -259,11 +307,11 @@ TEST_F(JkLogicTest, Counting) {
 }
 
 TEST_F(JkLogicTest, BalancingCurrentRisesOnlyIfItDoesNotHelp) {
-  cells(3.42f, 3.47f);
+  cells(3.38f, 3.42f);
   EXPECT_NEAR(start(90).balance_A, 0.3, 0.001);
   EXPECT_NEAR(run(1790).balance_A, 0.3, 0.001);
   EXPECT_NEAR(run(20).balance_A, 2, 0.001);
-  cells(3.44f, 3.45f);
+  cells(3.41f, 3.42f);
   EXPECT_NEAR(run().balance_A, 0.3, 0.001);
 }
 

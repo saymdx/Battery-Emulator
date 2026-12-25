@@ -14,6 +14,12 @@ static constexpr float RAMP_S = 60;
 static constexpr float SAG_V = 2.70f;
 static constexpr float SAG_S = 5;
 static constexpr float REST_S = 30 * 60;
+// LFP cells further apart than this while charging near the top
+static constexpr float UNEVEN_V = 0.050f;
+static constexpr float UNEVEN_OVER_V = 0.030f;
+static constexpr float UNEVEN_FROM_V = 3.40f;    // Lower down they are apart anyway
+static constexpr float UNEVEN_WAIT_S = 30;       // Then the smallest current
+static constexpr float UNEVEN_FULL_S = 30 * 60;  // And if that doesn't help, it counts as full
 
 static float clamp(float v, float lo, float hi) {
   return v < lo ? lo : (v > hi ? hi : v);
@@ -81,6 +87,34 @@ const JkOutput& JkLogic::update(const JkInput& in) {
   return out_;
 }
 
+// True once the balancers had their time and the cells are still apart
+bool JkLogic::too_uneven(const JkInput& in, bool charging, float dt) {
+  const float spread = in.max_V - in.min_V;
+  if (!config.lfp || full_ || in.max_V < UNEVEN_FROM_V - 0.04f || (uneven_ && spread < UNEVEN_OVER_V)) {
+    uneven_ = false;
+    uneven_s_ = 0;
+    return false;
+  }
+  if (!charging) {
+    return false;
+  }
+  if (!uneven_) {
+    uneven_s_ = spread > UNEVEN_V && in.max_V >= UNEVEN_FROM_V ? uneven_s_ + dt : 0;
+    if (uneven_s_ >= UNEVEN_WAIT_S) {
+      uneven_ = true;
+      uneven_s_ = 0;
+    }
+    return false;
+  }
+  uneven_s_ += dt;
+  if (uneven_s_ < UNEVEN_FULL_S) {
+    return false;
+  }
+  uneven_ = false;
+  uneven_s_ = 0;
+  return spread > UNEVEN_V;
+}
+
 void JkLogic::update_soc(const JkInput& in, float dt) {
   if (!in.complete || in.silent_ms > SILENT_LIMIT_MS) {
     return;
@@ -115,7 +149,8 @@ void JkLogic::update_soc(const JkInput& in, float dt) {
 
   // Counting may be off, the ends are not
   // With a large current the voltage is reached long before the charge
-  if (in.max_V >= config.full_V && I <= 1.2f * config.taper_C * config.capacity_Ah) {
+  const bool uneven = too_uneven(in, !sensor || I > 0, dt);
+  if (uneven || (in.max_V >= config.full_V && I <= 1.2f * config.taper_C * config.capacity_Ah)) {
     out_.soc = 100;
     full_ = true;
   } else if (!full_ && out_.soc > 99.5f) {
@@ -165,6 +200,9 @@ void JkLogic::update_limits(const JkInput& in, float dt) {
   }
   if (in.max_V >= config.full_V + OVER_FULL_V) {
     limit(charge, why_charge, 0, JkReason::CellHigh);
+  }
+  if (uneven_) {
+    limit(charge, why_charge, floor, JkReason::Uneven);
   }
   if (full_) {
     limit(charge, why_charge, 0, JkReason::Full);
@@ -331,5 +369,5 @@ void JkLogic::update_balancing(const JkInput& in, float dt) {
     spread_s_ += dt;
     boost_ = boost_ || spread_s_ > config.balance_wait_min * 60.0f;
   }
-  out_.balance_A = in.complete ? (boost_ ? config.balance_high_A : config.balance_A) : 0;
+  out_.balance_A = in.complete ? (boost_ || uneven_ ? config.balance_high_A : config.balance_A) : 0;
 }

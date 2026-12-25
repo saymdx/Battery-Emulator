@@ -11,8 +11,10 @@ class JkLevels {
  public:
   static constexpr int GROUPS = 8;
 
-  // Once a second, with the cells of all the groups one after another. True when a new comparison is ready.
-  bool update(const JkConfig& config, const JkInput& in, const uint16_t* cells_mV, const uint8_t* cells);
+  // Once a second, with the cells of all the groups one after another. Became_full: the charge has just been ended.
+  // True when a new comparison is ready.
+  bool update(const JkConfig& config, const JkInput& in, bool became_full, const uint16_t* cells_mV,
+              const uint8_t* cells);
   // How full each group was then, in percent
   const float* levels() const { return level_; }
 
@@ -26,7 +28,7 @@ class JkLevels {
 };
 
 // Below this difference it isn't worth the trouble, percent
-static constexpr float JK_LEVEL_WORTH = 2;
+static constexpr float JK_LEVEL_WORTH = 1;
 
 /* What to take out of each group with a discharger to bring it down to the least full one, Ah. 0: leave it.
    With_group: which ones there are, level: how full, percent. */

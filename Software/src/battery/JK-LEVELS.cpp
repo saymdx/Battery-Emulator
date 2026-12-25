@@ -24,33 +24,38 @@ float JkLevels::charged_percent(bool lfp, float V) {
   return table[count - 1].percent;
 }
 
-bool JkLevels::update(const JkConfig& config, const JkInput& in, const uint16_t* cells_mV, const uint8_t* cells) {
+bool JkLevels::update(const JkConfig& config, const JkInput& in, bool became_full, const uint16_t* cells_mV,
+                      const uint8_t* cells) {
   if (!in.complete || in.silent_ms > 5000) {
     return false;
   }
+  // LFP may count as full from 3.40 V on, when its cells drift apart
+  const float from_V = config.lfp && config.taper_V > 3.40f ? 3.40f : config.taper_V;
   bool ready = false;
-  if (in.max_V < config.taper_V - 0.03f) {
+  if (in.max_V < from_V - 0.03f) {
     // It didn't get full, but near enough
     ready = !taken_ && highest_V_ >= (config.taper_V + config.full_V) / 2;
     highest_V_ = 0;
     taken_ = false;
     return ready;
   }
-  const bool steady =
-      in.current_A > -0.02f * config.capacity_Ah && in.current_A <= 1.2f * config.taper_C * config.capacity_Ah;
-  if (!steady || taken_ || in.max_V < config.taper_V || in.max_V <= highest_V_) {
+  if (taken_) {
     return false;
   }
-  highest_V_ = in.max_V;
-  int at = 0;
-  for (int i = 0; i < GROUPS; i++) {
-    float total = 0;
-    for (int c = 0; c < cells[i]; c++) {
-      total += charged_percent(config.lfp, cells_mV[at++] / 1000.0f);
+  const bool steady =
+      in.current_A > -0.02f * config.capacity_Ah && in.current_A <= 1.2f * config.taper_C * config.capacity_Ah;
+  if (steady && in.max_V >= from_V && in.max_V > highest_V_) {
+    highest_V_ = in.max_V;
+    int at = 0;
+    for (int i = 0; i < GROUPS; i++) {
+      float total = 0;
+      for (int c = 0; c < cells[i]; c++) {
+        total += charged_percent(config.lfp, cells_mV[at++] / 1000.0f);
+      }
+      level_[i] = cells[i] ? total / cells[i] : 0;
     }
-    level_[i] = cells[i] ? total / cells[i] : 0;
   }
-  taken_ = in.max_V >= config.full_V;
+  taken_ = highest_V_ >= config.full_V || (became_full && highest_V_ > 0);
   return taken_;
 }
 
