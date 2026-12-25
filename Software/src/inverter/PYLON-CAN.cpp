@@ -29,6 +29,9 @@ void PylonInverter::
     charge_cutoff_voltage_dV = (datalayer.aggregate.max_design_voltage_dV - VOLTAGE_OFFSET_DV);
   }
 
+  discharge_cutoff_voltage_dV = discharge_stop.cutoff_dV(discharge_cutoff_voltage_dV, charge_cutoff_voltage_dV);
+  const uint16_t max_discharge_dA = discharge_stop.active() ? 0 : datalayer.aggregate.max_discharge_current_dA;
+
   //There are more mappings that could be added, but this should be enough to use as a starting point
 
   //Charge / Discharge allowed flags
@@ -38,7 +41,7 @@ void PylonInverter::
     PYLON_428X.data.u8[0] = 0;  //Charge allowed
   }
 
-  if (datalayer.aggregate.max_discharge_current_dA == 0) {
+  if (max_discharge_dA == 0) {
     PYLON_428X.data.u8[1] = 0xAA;  //Discharge forbidden
   } else {
     PYLON_428X.data.u8[1] = 0;  //Discharge allowed
@@ -74,8 +77,8 @@ void PylonInverter::
   PYLON_422X.data.u8[4] = (datalayer.aggregate.max_charge_current_dA >> 8);
   PYLON_422X.data.u8[5] = (datalayer.aggregate.max_charge_current_dA & 0x00FF);
   //Max DishargeCurrent
-  PYLON_422X.data.u8[6] = (datalayer.aggregate.max_discharge_current_dA >> 8);
-  PYLON_422X.data.u8[7] = (datalayer.aggregate.max_discharge_current_dA & 0x00FF);
+  PYLON_422X.data.u8[6] = (max_discharge_dA >> 8);
+  PYLON_422X.data.u8[7] = (max_discharge_dA & 0x00FF);
 
   //Max cell voltage
   PYLON_423X.data.u8[0] = (datalayer.aggregate.cell_max_voltage_mV >> 8);

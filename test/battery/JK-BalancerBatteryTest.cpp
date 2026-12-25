@@ -399,3 +399,37 @@ TEST_F(JkBalancerBatteryTest, SmallerGroupIsNotComparedLowDown) {
     EXPECT_EQ(jk->advice().length(), 0u);
   }
 }
+
+TEST_F(JkBalancerBatteryTest, LearnsTheCapacityAndForgetsIt) {
+  auto flows = [this](int amps, int seconds) {
+    datalayer.shunt.measured_amperage_mA = amps * 1000;
+    second(seconds);
+  };
+  mV = 3500;
+  flows(1, 5);
+  mV = 3300;
+  flows(-20, 4 * 3600);  // 80 Ah
+  mV = 2995;
+  flows(-1, 5);
+  EXPECT_NEAR(datalayer.battery.status.soh_pptt, 9200, 60);
+  EXPECT_NE(std::string(jk->status_json().c_str()).find("\"nom\":100"), std::string::npos);
+  jk->user_forgets_capacity();
+  second();
+  EXPECT_GT(datalayer.battery.status.soh_pptt, 9900);
+}
+
+TEST_F(JkBalancerBatteryTest, TellsABadWireOnlyWhenItStays) {
+  for (int c = 0; c < 14; c++) {
+    jk_balancers.readings[1].wire_mOhm[c] = 100;
+  }
+  jk_balancers.readings[1].wire_mOhm[3] = 900;
+  set_millis64(now += 100000);
+  second(30);
+  EXPECT_NE(get_event_pointer(EVENT_JK_WIRE_RESISTANCE)->state, EVENT_STATE_ACTIVE);
+  second(40);
+  EXPECT_EQ(get_event_pointer(EVENT_JK_WIRE_RESISTANCE)->data, 2);
+  EXPECT_NE(std::string(jk->status_json().c_str()).find("\"badW\":8,"), std::string::npos);
+  jk_balancers.readings[1].wire_mOhm[3] = 100;
+  second(70);
+  EXPECT_NE(get_event_pointer(EVENT_JK_WIRE_RESISTANCE)->state, EVENT_STATE_ACTIVE);
+}

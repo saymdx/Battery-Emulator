@@ -39,9 +39,11 @@ void DeyeBOSInverter::
     charge_cutoff_voltage_dV = (datalayer.aggregate.max_design_voltage_dV - VOLTAGE_OFFSET_DV);
   }
 
+  discharge_cutoff_voltage_dV = discharge_stop.cutoff_dV(discharge_cutoff_voltage_dV, charge_cutoff_voltage_dV);
+
   const bool fault = datalayer.system.status.system_status == FAULT;
   const uint16_t max_charge_dA = fault ? 0 : datalayer.aggregate.max_charge_current_dA;
-  const uint16_t max_discharge_dA = fault ? 0 : datalayer.aggregate.max_discharge_current_dA;
+  const uint16_t max_discharge_dA = fault || discharge_stop.active() ? 0 : datalayer.aggregate.max_discharge_current_dA;
   const bool charge_allowed = max_charge_dA != 0;
   const bool discharge_allowed = max_discharge_dA != 0;
 

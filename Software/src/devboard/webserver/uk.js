@@ -91,6 +91,8 @@ Pylon, send group (0-1)|Pylon, група надсилання (0-1)
 Pylon, 30k offset|Pylon, зсув 30k
 Pylon, invert byteorder|Pylon, інший порядок байтів
 Pylon, manufacturer name|Pylon, назва виробника
+Stop discharging by voltage|Зупиняти розряд напругою
+Balance the battery when full|Балансувати повну батарею
 Deye avoid over/undercharge fix|Deye: захист від пере- й недозаряду
 Reported cell count (0 for default)|Кількість елементів для інвертора (0 = типово)
 Reported module count (0 for default)|Кількість модулів для інвертора (0 = типово)
@@ -458,6 +460,8 @@ JK balancers: the contactors stay open. The reason is on the Balancers page.|JK 
 A JK balancer is silent or sees another number of cells than set. Its number is in the data column.|Балансир JK мовчить або бачить не стільки комірок, скільки задано. Його номер у стовпці даних.
 The groups of cells are not equally full. The Balancers page tells what to do.|Групи комірок заряджені неоднаково. Що зробити, написано на сторінці «Балансири».
 Switch off the discharger on a group of cells. Its number is in the data column.|Вимкніть розрядник на групі комірок. Її номер у стовпці даних.
+Bad contact of a balancing wire. The number of the JK balancer is in the data column.|Поганий контакт балансувального дроту. Номер балансира JK у стовпці даних.
+Discharging is not allowed. The pack voltage in the data column went to the inverter as the cut-off voltage.|Розряд зараз заборонено. Напругу зі стовпця даних передано інвертору як напругу зупинки розряду.
 A JK balancer has no temperature sensor.|Балансир JK не має датчика температури.
 The current sensor is silent or reports a fault. Check its power and CAN wiring!|Датчик струму мовчить або повідомляє про несправність. Перевірте його живлення й CAN!
 Inverter not sending messages via CAN. Check wiring!|Інвертор не надсилає даних по CAN. Перевірте дроти!

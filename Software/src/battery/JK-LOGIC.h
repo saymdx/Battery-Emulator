@@ -89,6 +89,8 @@ class JkLogic {
   const JkOutput& update(const JkInput& in);
   const JkOutput& output() const { return out_; }
   bool full() const { return full_; }
+  // The state of charge when the voltage alone tells it at this moment, otherwise negative
+  float known_soc() const { return known_soc_; }
 
   // The state of charge kept from before a restart. Taken only if the voltages don't contradict it.
   void restore_soc(float soc) { kept_soc_ = soc; }
@@ -112,6 +114,7 @@ class JkLogic {
   bool soc_known_ = false;
   float kept_soc_ = -1;
   float rest_s_ = 0;
+  float known_soc_ = -1;
   bool full_ = false;
   bool uneven_ = false;
   float uneven_s_ = 0;

@@ -281,6 +281,8 @@
   XX(EVENT_CURRENT_SENSOR_MISSING)           \
   XX(EVENT_JK_GROUPS_UNEVEN)                 \
   XX(EVENT_JK_LEVELER_OFF)                   \
+  XX(EVENT_JK_WIRE_RESISTANCE)               \
+  XX(EVENT_DISCHARGE_STOPPED)                \
   XX(EVENT_NOF_EVENTS)
 
 typedef enum { EVENTS_ENUM_TYPE(GENERATE_ENUM) } EVENTS_ENUM_TYPE;

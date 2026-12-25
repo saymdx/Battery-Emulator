@@ -282,6 +282,7 @@ static void cellsJK02(const uint8_t* b, int offset, JkCells& c) {
     c.cellV[i] = u16(b, 6 + i * 2) * 0.001f;
     c.resistOhm[i] = u16(b, 64 + offset + i * 2) * 0.001f;
   }
+  c.resistWarning = u32(b, 114 + o2);
   c.avgV = u16(b, 58 + offset) * 0.001f;
   c.deltaV = u16(b, 60 + offset) * 0.001f;
   minMax(c);
@@ -309,6 +310,7 @@ static void cellsJK02(const uint8_t* b, int offset, JkCells& c) {
 // JK04, offsets verified against the JK app on a JK-B1A16S (hw 8.X-W, sw 8.05):
 //   6 + 4n  cell voltage n (float, V)       102 + 4n  wire resistance n (float, Ohm)
 //   202     average cell voltage (float)    206       delta cell voltage (float)
+//   210     wire resistance warnings, one bit per cell (from https://github.com/syssi/esphome-jk-bms)
 //   218     highest cell (0-based)          219       lowest cell (0-based)
 //   220     balancing state (0 waiting, 2 balancing)
 //   222     balance current (float, A, negative while balancing)
@@ -339,6 +341,7 @@ static void cellsJK04(const uint8_t* b, JkCells& c) {
   c.deltaV = f32In(b, 206, 0.0f, 5.0f, c.maxV - c.minV);
   // bytes 218/219 (highest/lowest cell) lag the voltages in the same
   // frame, so minMax() above decides which cells are highest and lowest
+  c.resistWarning = u32(b, 210);
   c.balancing = b[220];
   c.balanceA = f32In(b, 222, -20.0f, 20.0f, 0);
   c.uptimeS = b[286] | (b[287] << 8) | (b[288] << 16);

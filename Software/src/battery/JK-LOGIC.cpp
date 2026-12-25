@@ -14,6 +14,7 @@ static constexpr float RAMP_S = 60;
 static constexpr float SAG_V = 2.70f;
 static constexpr float SAG_S = 5;
 static constexpr float REST_S = 30 * 60;
+static constexpr float KNOWN_BELOW = 40;  // At rest, and for LFP only where the voltage says something
 // LFP cells further apart than this while charging near the top
 static constexpr float UNEVEN_V = 0.050f;
 static constexpr float UNEVEN_OVER_V = 0.030f;
@@ -116,6 +117,7 @@ bool JkLogic::too_uneven(const JkInput& in, bool charging, float dt) {
 }
 
 void JkLogic::update_soc(const JkInput& in, float dt) {
+  known_soc_ = -1;
   if (!in.complete || in.silent_ms > SILENT_LIMIT_MS) {
     return;
   }
@@ -141,6 +143,10 @@ void JkLogic::update_soc(const JkInput& in, float dt) {
     const bool readable = !config.lfp || by_voltage < 12 || by_voltage > 95;
     if (rest_s_ > REST_S && readable) {
       out_.soc += clamp(by_voltage - out_.soc, -dt / 30, dt / 30);  // 1 % in 30 s
+      known_soc_ = low < KNOWN_BELOW ? low : -1;
+    }
+    if (low <= 5 && I <= 0 && I > -0.1f * config.capacity_Ah) {
+      known_soc_ = low;
     }
   } else if (!full_ || by_voltage < (config.lfp ? 80 : config.recharge_soc)) {
     // Not to jump with every load. A full LFP cell settles far below its full voltage by itself.
@@ -150,7 +156,11 @@ void JkLogic::update_soc(const JkInput& in, float dt) {
   // Counting may be off, the ends are not
   // With a large current the voltage is reached long before the charge
   const bool uneven = too_uneven(in, !sensor || I > 0, dt);
-  if (uneven || (in.max_V >= config.full_V && I <= 1.2f * config.taper_C * config.capacity_Ah)) {
+  const bool charged = in.max_V >= config.full_V && I <= 1.2f * config.taper_C * config.capacity_Ah;
+  if (charged && sensor) {
+    known_soc_ = 100;
+  }
+  if (uneven || charged) {
     out_.soc = 100;
     full_ = true;
   } else if (!full_ && out_.soc > 99.5f) {

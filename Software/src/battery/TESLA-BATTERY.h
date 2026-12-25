@@ -64,6 +64,7 @@ class TeslaBattery : public CanBattery {
   bool supports_charged_energy() { return true; }
 
   bool supports_manual_balancing() { return true; }
+  String advice() override;
 
   BatteryHtmlRenderer& get_status_renderer() { return renderer; }
 
@@ -202,12 +203,18 @@ class TeslaBattery : public CanBattery {
   //0x221 VCFRONT_LVPowerState
   uint8_t alternateMux = 0;
   uint8_t frameCounter_TESLA_221 = 15;  // Start at 15 for Mux 0
-  uint8_t vehicleState = 1;             // "OFF": 0, "DRIVE": 1, "ACCESSORY": 2, "GOING_DOWN": 3
+  uint8_t vehicleState = 1;             // "OFF": 0, "DRIVE": 1, "ACCESSORY": 2, "GOING_DOWN": 3, "CONDITIONING": 4
   static const uint8_t CAR_OFF = 0;
   static const uint8_t CAR_DRIVE = 1;
   static const uint8_t ACCESSORY = 2;
   static const uint8_t GOING_DOWN = 3;
-  uint8_t powerDownSeconds = 9;  // Car power down (i.e. contactor open) tracking timer, 3 seconds per sendingState
+  static const uint8_t CONDITIONING = 4;
+  void update_balance_when_full(bool running);
+  uint32_t balance_phase_ms = 0;   // Since the phase began, or since there is no current while waiting
+  uint32_t balance_idle_ms = 0;    // Since the BMS doesn't balance any more
+  uint32_t balance_charge_ms = 0;  // Since it is being charged again
+  uint16_t balance_soc_pptt = 0;   // When it became full
+  uint8_t powerDownSeconds = 9;    // Car power down (i.e. contactor open) tracking timer, 3 seconds per sendingState
   //0x2E1 VCFRONT_status, 6 mux tracker
   uint8_t muxNumber_TESLA_2E1 = 0;
   //0x334 UI
@@ -285,6 +292,18 @@ class TeslaBattery : public CanBattery {
                                     .DLC = 8,
                                     .ID = 0x221,
                                     .data = {0x61, 0x05, 0x55, 0x05, 0x00, 0x00, 0x00, 0xE3}};
+
+  //0x221 VCFRONT_LVPowerState "Conditioning": as "Drive", with VEHICLE_POWER_STATE_CONDITIONING (1) in bits 5-6
+  CAN_frame TESLA_221_CONDITIONING_Mux0 = {.FD = false,
+                                           .ext_ID = false,
+                                           .DLC = 8,
+                                           .ID = 0x221,
+                                           .data = {0x20, 0x55, 0x55, 0x15, 0x54, 0x51, 0xF1, 0x00}};
+  CAN_frame TESLA_221_CONDITIONING_Mux1 = {.FD = false,
+                                           .ext_ID = false,
+                                           .DLC = 8,
+                                           .ID = 0x221,
+                                           .data = {0x21, 0x05, 0x55, 0x05, 0x00, 0x00, 0x00, 0x00}};
 
   //0x221 VCFRONT_LVPowerState "Accessory"
   //VCFRONT_vehiclePowerState VEHICLE_POWER_STATE_ACCESSORY (Mux0, Counter 15): "cycle_time" 50ms each mux/LVPowerStateIndex, VCFRONT_LVPowerStateChecksum/VCFRONT_LVPowerStateCounter generated via generateMuxFrameCounterChecksum

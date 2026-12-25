@@ -1346,6 +1346,14 @@ String raw_settings_processor(const String& var, BatteryEmulatorSettingsStore& s
     return settings.getBool("DEYEBYD") ? "checked" : "";
   }
 
+  if (var == "DISCHVSTOP") {
+    return settings.getBool("DISCHVSTOP") ? "checked" : "";
+  }
+
+  if (var == "TESLABALFULL") {
+    return settings.getBool("TESLABALFULL") ? "checked" : "";
+  }
+
   if (var == "PRIMOGEN24") {
     return settings.getBool("PRIMOGEN24") ? "checked" : "";
   }

@@ -2,6 +2,7 @@
 #define PYLON_CAN_H
 
 #include "CanInverterProtocol.h"
+#include "DISCHARGE-STOP.h"
 
 class PylonInverter : public CanInverterProtocol {
  public:
@@ -13,6 +14,7 @@ class PylonInverter : public CanInverterProtocol {
   static constexpr const char* Name = "Pylontech HV over CAN";
 
  private:
+  DischargeStop discharge_stop;
   void send_system_data();
   void send_setup_info();
 

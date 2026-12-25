@@ -29,6 +29,8 @@ struct JkReading {
   bool has_temperature = false;
   int16_t temperature_dC = 0;
   int16_t balance_mA = 0;
+  uint16_t wire_mOhm[JK_CELLS] = {};  // Of the balancing wires, 0 = not measured
+  uint32_t wire_warning = 0;          // Bit n: too high for the balancer itself
 
   bool has_settings = false;
   uint8_t set_cells = 0;
@@ -92,6 +94,9 @@ bool jk_replace_balancer(int index, int found_index);
 
 // Gives the balancer another place. One that is there already goes to the place it left.
 bool jk_move_balancer(int from, int to);
+
+// Bit n: the balancing wire of cell n has a bad contact, by the balancer or next to the other wires
+uint32_t jk_bad_wires(const JkReading& reading);
 
 // The name of the balancer in this place: JK-01, JK-02...
 void jk_place_name(int index, char* out, unsigned size);

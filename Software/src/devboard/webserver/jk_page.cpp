@@ -67,13 +67,18 @@ if(L.known)h+='<p class=why>Групи порівнюються лише май�
 h+='<div class=bl><div class=r style="align-items:center"><span>Струм розрядника, А</span><input id=lvA type=text inputmode=decimal style="width:92px" value="'+L.A+'" onchange="dev()"></div>';
 if(W){cap=Math.floor(1000/W)/10;h+='<small'+(L.A*W>120?' class=bad':'')+'>Це до '+Math.round(L.A*W)+' Вт.'+(L.A*W>120?' Для приладу на 150 Вт забагато, поставте до '+cap+' А.':'')+'</small>'}
 put('lev',h+'</div>')}
+function wires(b){var r=b.mOhm.filter(function(x){return x}),bad=[];if(!r.length&&!b.badW)return '';
+b.v.forEach(function(x,i){if(b.badW>>>i&1)bad.push((i+1)+(b.mOhm[i]?' ('+b.mOhm[i]+' мОм)':''))});
+return (r.length?'<small>Опір дротів '+Math.min.apply(0,r)+' – '+Math.max.apply(0,r)+' мОм</small>':'')+(bad.length?'<small class=bad>Перевірте контакт дроту комірки '+bad.join(', ')+'</small>':'')}
 function show(j){level(j);
 var dt=j.max-j.min,h='<div class=r>';
 if(j.ready)h+=row('SOC',j.soc.toFixed(1)+' %')+row('Напруга',j.V.toFixed(1)+' В')+row('Струм',j.sensor?(j.sensorOk?j.A.toFixed(1)+' А':'датчик мовчить'):'немає датчика',j.sensor&&!j.sensorOk)+row('Комірки',j.min.toFixed(3)+' – '+j.max.toFixed(3)+' В')+row('Різниця',Math.round(dt*1000)+' мВ')+row('Циклів',j.cycles.toFixed(1));
+if(j.sensor)h+=row('Справжня ємність',j.cap.real?j.cap.real.toFixed(1)+' з '+j.cap.nom+' А·год':'ще не виміряна');
 h+=row('Дозволений заряд',j.chA.toFixed(1)+' А')+row('Дозволений розряд',j.dsA.toFixed(1)+' А');
 h+=row('Контактори',j.gpio?(j.closed?'замкнені':'розімкнені'):'плата ними не керує',j.gpio&&!j.closed)+'</div>';
 var a=why(j,'chWhy',j.tCh),b=why(j,'dsWhy',j.tDs);
 if(a)h+='<p class=why>Заряд: '+a+'.</p>';if(b)h+='<p class=why>Розряд: '+b+'.</p>';
+if(j.sensor)h+='<p class=why>'+(j.cap.real?'Останній цикл показав '+j.cap.last.toFixed(1)+' А·год. <a href="#" onclick="act(\'capacity\',\'\',\'Забути виміряну ємність і рахувати за заданою?\');return false">Скинути</a>':'Ємність виміряється сама, коли батарея пройде від повної майже до порожньої або навпаки не довше ніж за 3 доби.')+'</p>';
 if(j.open)h+='<p class="why bad">Контактори: '+O[j.open]+'.</p>';
 if(j.startNo)h+='<p class="why bad">Інвертор не запущено: SOC замалий або спрацював захист.</p>';
 h+='<div class=bt>';
@@ -92,7 +97,7 @@ $('find').disabled=j.searching;$('find').textContent=j.searching?'Шукаю…'
 h=rep?'<p class=why>Новий балансир стане <b>'+pad(rep)+'</b>, кількість комірок залишиться. <a href="#" onclick="rep=0;last=\'\';load();return false">Скасувати</a></p>'+(j.searching||j.found.some(function(f){return !f.added})?'':'<p class="why bad">Нових балансирів не видно. Чи він увімкнений і не з’єднаний із телефоном?</p>'):'';j.found.forEach(function(f){h+='<div class="bl top" style="display:flex;justify-content:space-between;align-items:center"><span>'+esc(f.name||'без назви')+(f.rssi?' <small style="display:inline">'+f.rssi+' dBm</small>':'')+'</span>'+(f.added?'<span>додано</span>':(rep?'<button class=go onclick="act(\'replace\',\'&n='+rep+'&i='+f.i+'\');rep=0">Поставити '+pad(rep)+'</button>':'<button onclick="act(\'add\',\'&i='+f.i+'\')">Додати</button>'))+'</div>'});put('found',h);
 $('res').textContent=j.result;
 h='';j.list.forEach(function(b){if(!b.v.length)return;var v=b.v.map(function(x){return x*b.corr}),lo=Math.min.apply(0,v),hi=Math.max.apply(0,v),t=v.reduce(function(a,c){return a+c},0);
-h+='<div class=bl><b>'+pad(b.n)+'</b> '+(t/1000).toFixed(2)+' В, різниця '+Math.round(hi-lo)+' мВ'+(b.age>5?' <span class=bad>'+b.age+' с тому</span>':'')+'<div class=cs>'+v.map(function(x){return '<span'+(hi-lo>2&&x==hi?' class=hi':hi-lo>2&&x==lo?' class=lo':'')+'>'+(x/1000).toFixed(3)+'</span>'}).join('')+'</div></div>'});
+h+='<div class=bl><b>'+pad(b.n)+'</b> '+(t/1000).toFixed(2)+' В, різниця '+Math.round(hi-lo)+' мВ'+(b.age>5?' <span class=bad>'+b.age+' с тому</span>':'')+'<div class=cs>'+v.map(function(x){return '<span'+(hi-lo>2&&x==hi?' class=hi':hi-lo>2&&x==lo?' class=lo':'')+'>'+(x/1000).toFixed(3)+'</span>'}).join('')+'</div>'+wires(b)+'</div>'});
 put('cells',h||'<p class=why>Ще немає даних.</p>');
 h='';
 if(j.cal){h+='<p class=why>Балансування вимкнене, лишилося '+Math.ceil(j.cal/60)+' хв.</p>'}
@@ -183,6 +188,8 @@ static const char* run_action(JkBalancerBattery& jk, const String& action, int i
       return "Спершу натисніть «Завершити» біля групи, що вирівнюється";
     }
     return JkBalancerBattery::user_sets_discharger(value.toFloat());
+  } else if (action == "capacity") {
+    jk.user_forgets_capacity();
   } else if (action == "forget") {
     jk.user_forgets_measurements();
   } else if (action == "trust") {

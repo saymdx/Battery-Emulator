@@ -118,6 +118,7 @@ add_executable(tests
     ../Software/src/battery/BMW-I3-HTML.cpp
     ../Software/src/battery/JK-LOGIC.cpp
     ../Software/src/battery/JK-LEVELS.cpp
+    ../Software/src/battery/JK-CAPACITY.cpp
     ../Software/src/battery/JK-BALANCERS.cpp
     ../Software/src/battery/JK-BALANCER-BATTERY.cpp
     ../Software/src/battery/BMW-IX-BATTERY.cpp
@@ -192,6 +193,7 @@ add_executable(tests
     ../Software/src/inverter/BYD-CAN.cpp
     ../Software/src/inverter/BYD-MODBUS.cpp
     ../Software/src/inverter/DEYE-BOS-CAN.cpp
+    ../Software/src/inverter/DISCHARGE-STOP.cpp
     ../Software/src/inverter/FERROAMP-CAN.cpp
     ../Software/src/inverter/FOXESS-CAN.cpp
     ../Software/src/inverter/FOXESS-EP-CAN.cpp

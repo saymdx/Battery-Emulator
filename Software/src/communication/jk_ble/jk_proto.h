@@ -94,6 +94,7 @@ struct JkCells {
   uint32_t seenMask;  // JK02 only: bit n: cell n is connected
   float cellV[JK_MAX_CELLS];
   float resistOhm[JK_MAX_CELLS];  // balance wire resistance
+  uint32_t resistWarning;         // bit n: too high for the device itself
   float avgV, deltaV, minV, maxV;
   int minCell, maxCell;  // 0-based, -1 if unknown
   float packV;

@@ -199,6 +199,11 @@
       display: contents;
     }
 
+    form .if-tesla3y { display: none; }
+    form[data-battery="32"] .if-tesla3y {
+      display: contents;
+    }
+
     form .if-tesla { display: none; }
     form[data-battery="32"] .if-tesla, form[data-battery="33"] .if-tesla {
       display: contents;
@@ -321,6 +326,13 @@
 
     form .if-givenergy { display: none; }
     form[data-inverter="27"] .if-givenergy {
+      display: contents;
+    }
+
+    /* The inverter protocols that DISCHARGE-STOP is built into */
+    form .if-dischstop { display: none; }
+    form[data-inverter="2"] .if-dischstop, form[data-inverter="10"] .if-dischstop,
+    form[data-inverter="26"] .if-dischstop, form[data-inverter="28"] .if-dischstop {
       display: contents;
     }
 
@@ -605,6 +617,11 @@
           </select>
         </div>
 
+        <div class="if-tesla3y">
+          <label>Balance the battery when full: </label>
+          <input type='checkbox' name='TESLABALFULL' value='on' %TESLABALFULL% />
+        </div>
+
 )rawliteral" BMWI3_SOCHAVR_SETTING_HTML R"rawliteral(
         <div class="if-estimated">
         <label>Manual charging power, watt: </label>
@@ -752,6 +769,11 @@
         <div class="if-byd">
         <label>Deye avoid over/undercharge fix: </label>
         <input type='checkbox' name='DEYEBYD' value='on' %DEYEBYD% />
+        </div>
+
+        <div class="if-dischstop">
+        <label>Stop discharging by voltage: </label>
+        <input type='checkbox' name='DISCHVSTOP' value='on' %DISCHVSTOP% />
         </div>
 
         <div class="if-invreboot">

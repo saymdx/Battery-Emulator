@@ -4,6 +4,7 @@
 #include "../datalayer/datalayer.h"
 #include "../devboard/utils/system_clock.h"
 #include "CanInverterProtocol.h"
+#include "DISCHARGE-STOP.h"
 
 class BydCanInverter : public CanInverterProtocol {
  public:
@@ -16,6 +17,7 @@ class BydCanInverter : public CanInverterProtocol {
   static constexpr const char* Name = "BYD HVS/HVM over CAN";
 
  private:
+  DischargeStop discharge_stop;
   void send_initial_data();
   unsigned long previousMillis2s = 0;   // will store last time a 2s CAN Message was send
   unsigned long previousMillis10s = 0;  // will store last time a 10s CAN Message was send

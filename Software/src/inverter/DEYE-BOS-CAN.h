@@ -2,6 +2,7 @@
 #define DEYE_BOS_CAN_H
 
 #include "CanInverterProtocol.h"
+#include "DISCHARGE-STOP.h"
 
 /* Pylontech-HV-over-CAN as spoken by a Deye BOS HV battery
  * (HVCU firmware HVCUE1625C16N01 & BOS-G Pro HVCUE1626711PWN01, V2.05.1).
@@ -27,6 +28,7 @@ class DeyeBOSInverter : public CanInverterProtocol {
   static constexpr const char* Name = "Deye BOS protocol via CAN";
 
  protected:
+  DischargeStop discharge_stop;
   void send_challenge_response(const CAN_frame& challenge, uint32_t response_id);
 
   /* System description reported in 0x7320. Settings in the web UI override these:

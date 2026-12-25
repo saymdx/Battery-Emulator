@@ -188,7 +188,9 @@ static void handle_frame(int index, uint32_t now) {  // With the lock held
       if (cells.cellV[i] > 0.5f && (l.layout == JkProto::JK04 || (cells.seenMask >> i & 1))) {
         r.seen |= 1UL << i;
       }
+      r.wire_mOhm[i] = (uint16_t)lroundf(cells.resistOhm[i] * 1000);
     }
+    r.wire_warning = cells.resistWarning;
     r.balance_mA = (int16_t)lroundf(cells.balanceA * 1000);
     r.has_temperature = cells.hasBms && cells.t1C > -50 && cells.t1C < 150;  // Without a sensor it says -200
     r.temperature_dC = r.has_temperature ? (int16_t)lroundf(cells.t1C * 10) : 0;

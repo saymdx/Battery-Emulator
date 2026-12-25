@@ -372,7 +372,15 @@ struct DATALAYER_INFO_RIVIAN {
 
 // Detail page fields are raw (see DETAIL PAGE RULE in TESLA-HTML.cpp), the calculated values have their own fields
 // (nominal_full_held_x10, battery_beginning_of_life, cac_*_x10 ...).
+// Balancing a full Model 3/Y pack. Waiting: full, but there is still a current.
+enum class TeslaBalance : uint8_t { Off, Waiting, Active, Done };
+
 struct DATALAYER_INFO_TESLA {
+  TeslaBalance balance_when_full;
+  // 0x372 mux 3: 0 idle, 1 balancing, 12 test of the sense wires. Not sent by every firmware
+  uint8_t BMS_balanceState;
+  bool BMS_balanceState_seen;
+
   // Alert-matrix (DTC) fault flags for the Faults web page; mapped from tesla-m3-pack-findings (fw 2019.20.4.2)
   bool BMS_alertMatrixActive[100];
   bool PCS_alertMatrixActive[94];

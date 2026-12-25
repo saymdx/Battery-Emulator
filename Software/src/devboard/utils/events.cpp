@@ -295,6 +295,8 @@ void init_events(void) {
   events.entries[EVENT_CURRENT_SENSOR_MISSING].level = EVENT_LEVEL_WARNING;
   events.entries[EVENT_JK_GROUPS_UNEVEN].level = EVENT_LEVEL_INFO;
   events.entries[EVENT_JK_LEVELER_OFF].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_JK_WIRE_RESISTANCE].level = EVENT_LEVEL_WARNING;
+  events.entries[EVENT_DISCHARGE_STOPPED].level = EVENT_LEVEL_INFO;
 }
 
 void set_event(EVENTS_ENUM_TYPE event, int16_t data) {
@@ -611,6 +613,9 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
     case EVENT_ZERO_DISCHARGE_IGNORED:
       return "Battery nearly empty, too cold or too hot, and still being discharged although 0 A was requested. "
              "Contactors opened until restart.";
+    case EVENT_DISCHARGE_STOPPED:
+      return "Discharging is not allowed. The pack voltage in the data column went to the inverter as the cut-off "
+             "voltage.";
     case EVENT_CELL_DEVIATION_CRITICAL:
       return "Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!";
     case EVENT_TEMPERATURE_LIMITS_CURRENT:
@@ -626,6 +631,8 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
       return "The groups of cells are not equally full. The Balancers page tells what to do.";
     case EVENT_JK_LEVELER_OFF:
       return "Switch off the discharger on a group of cells. Its number is in the data column.";
+    case EVENT_JK_WIRE_RESISTANCE:
+      return "Bad contact of a balancing wire. The number of the JK balancer is in the data column.";
     case EVENT_CURRENT_SENSOR_MISSING:
       return "The current sensor is silent or reports a fault. Check its power and CAN wiring!";
 #endif  // SMALL_FLASH_DEVICE

@@ -355,4 +355,35 @@ TEST_F(JkLogicTest, WholeChargeReachesFull) {
   }
 }
 
+TEST_F(JkLogicTest, VoltageTellsTheChargeOnlyAtTheEnds) {
+  start(60);
+  EXPECT_LT(jk.known_soc(), 0);
+  cells(3.50f);
+  in.current_A = 5;
+  run();
+  EXPECT_EQ(jk.known_soc(), 100);
+  cells(3.30f);
+  in.current_A = -20;
+  run();
+  EXPECT_LT(jk.known_soc(), 0);
+  cells(2.99f);
+  run();  // 20 A is a load that hides the voltage at rest
+  EXPECT_LT(jk.known_soc(), 0);
+  in.current_A = -3;
+  run();
+  EXPECT_GE(jk.known_soc(), 4);
+  EXPECT_LE(jk.known_soc(), 5);
+}
+
+TEST_F(JkLogicTest, FullByUnevenCellsIsNoMeasureOfTheCapacity) {
+  start(85);
+  in.current_A = 5;
+  cells(3.36f, 3.42f);
+  for (int i = 0; i < 40 * 60 && !jk.full(); i++) {
+    run();
+    EXPECT_LT(jk.known_soc(), 0);
+  }
+  EXPECT_TRUE(jk.full());
+}
+
 }  // namespace

@@ -3,6 +3,7 @@
 #include <Preferences.h>
 #include <stdio.h>
 #include <string.h>
+#include <algorithm>
 
 JkBalancers jk_balancers;
 
@@ -133,3 +134,29 @@ bool jk_move_balancer(int from, int to) {
   return true;
 }
 #endif  // SMALL_FLASH_DEVICE
+
+uint32_t jk_bad_wires(const JkReading& r) {
+  // What is normal depends on the model, so the wires are compared with each other
+  static constexpr int ENOUGH = 4;
+  static constexpr uint16_t HIGHER_MOHM = 100;
+  uint16_t sorted[JK_CELLS];
+  int count = 0;
+  for (int c = 0; c < JK_CELLS; c++) {
+    if ((r.seen >> c & 1) && r.wire_mOhm[c] > 0) {
+      sorted[count++] = r.wire_mOhm[c];
+    }
+  }
+  uint32_t bad = r.wire_warning & r.seen;
+  if (count < ENOUGH) {
+    return bad;
+  }
+  std::sort(sorted, sorted + count);
+  const uint32_t usual = sorted[(count - 1) / 2];
+  for (int c = 0; c < JK_CELLS; c++) {
+    const uint32_t mOhm = r.wire_mOhm[c];
+    if ((r.seen >> c & 1) && mOhm > usual * 2 && mOhm > usual + HIGHER_MOHM) {
+      bad |= 1UL << c;
+    }
+  }
+  return bad;
+}

@@ -784,6 +784,7 @@ uint8_t user_selected_LEAF_chg_sta_rq[3] = {0, 0, 0};
 bool user_selected_LEAF_auto_current_offset = true;
 /* User-selected Tesla settings */
 bool user_selected_tesla_digital_HVIL = false;
+bool user_selected_tesla_balance_when_full = false;
 /* User-selected Volvo SPA settings: inspection mode never closes the contactors and keeps the stored DTCs */
 bool user_selected_volvo_inspection_mode = false;
 #ifndef SMALL_FLASH_DEVICE

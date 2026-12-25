@@ -9,6 +9,7 @@
 #include "../communication/nvm/comm_nvm.h"
 #include "Battery.h"
 #include "JK-BALANCERS.h"
+#include "JK-CAPACITY.h"
 #include "JK-LEVELS.h"
 #include "JK-LOGIC.h"
 
@@ -59,6 +60,7 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   // From the web page
   void user_starts_inverter() { start_wanted = true; }
   void user_clears_trip() { clear_wanted = true; }
+  void user_forgets_capacity() { forget_capacity_wanted = true; }
   // Holds the balancers still for a comparison with a multimeter, for 30 minutes at most
   void user_calibrates(bool on);
   // What the multimeter shows on this group. nullptr when taken, otherwise why not.
@@ -77,6 +79,8 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   void publish(uint32_t now);
   void keep_soc(uint32_t now);
   void raise_events();
+  void learn_capacity(float dt, float moved_Ah);
+  void watch_wires();
   float correction(const JkPlace* places, int index) const;
   void compare_groups(uint32_t now);
   // What is to be done with each group, Ah. False: not all of them have been compared yet.
@@ -102,6 +106,10 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
   enum class LevelStop : uint8_t { None, Time, Voltage };
   JkLevels levels;
   bool was_full = false;
+  JkCapacity capacity;
+  float nominal_Ah = 100;  // As the user entered it. The learned one is in logic.config.
+  uint8_t wire_s[JK_BALANCERS][JK_CELLS] = {};
+  uint32_t bad_wires[JK_BALANCERS] = {};
   volatile uint32_t leveling_ms[JK_BALANCERS] = {};  // The discharger is on this group since then, 0 = isn't
   float leveling_Ah[JK_BALANCERS] = {};              // For so much
   LevelStop level_stop[JK_BALANCERS] = {};           // Why it has to be switched off now
@@ -114,6 +122,7 @@ class JkBalancerBattery : public Battery, Transmitter, CanReceiver {
 
   volatile bool start_wanted = false;
   volatile bool clear_wanted = false;
+  volatile bool forget_capacity_wanted = false;
   volatile bool start_refused = false;
 
   uint32_t asked_ms = 0;

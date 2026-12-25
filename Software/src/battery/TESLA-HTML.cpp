@@ -1,5 +1,6 @@
 #include "TESLA-HTML.h"
 #include <cstring>
+#include "BATTERIES.h"
 
 static void appendFault(String& string, const char* name, bool faultActive) {
   if (!faultActive) {
@@ -145,9 +146,21 @@ const char* getContactorState(int index) {
   return index < 0 ? "UNKNOWN" : txt(table, static_cast<unsigned>(index));
 }
 
+static String balancingRow(const DATALAYER_INFO_TESLA& tesla) {
+  static const char* const PHASES[] = {"не повна", "чекає, поки не буде струму", "триває", "завершено"};
+  if (!user_selected_tesla_balance_when_full || user_selected_battery_type != BatteryType::TeslaModel3Y) {
+    return String();
+  }
+  String row = String("<h4>Балансування повної батареї: ") + PHASES[(int)tesla.balance_when_full];
+  if (tesla.BMS_balanceState_seen) {
+    row += tesla.BMS_balanceState == 1 ? "; BMS балансує" : "; BMS не балансує";
+  }
+  return row + "</h4>";
+}
+
 String TeslaHtmlRenderer::get_status_html() {
   const DATALAYER_INFO_TESLA& tesla = *tesla_info;
-  String content = calculatedValuesBlock(tesla, core_data->status);
+  String content = balancingRow(tesla) + calculatedValuesBlock(tesla, core_data->status);
 
   float battTempPct = static_cast<float>(tesla.battery_battTempPct) * 0.4f;
   float dcdcLvBusVolt = static_cast<float>(tesla.battery_dcdcLvBusVolt) * 0.01f;

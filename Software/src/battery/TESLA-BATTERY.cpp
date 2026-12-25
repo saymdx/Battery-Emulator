@@ -1183,10 +1183,12 @@ void TeslaBattery::
   sx_values_checked = cellvoltagesRead;  // The safety checks of this second come right after
 
   //Safety checks for CAN message sending
-  if ((datalayer.system.status.inverter_allows_contactor_closing == true) &&
-      (datalayer.system.status.system_status != FAULT) && (!datalayer.system.info.equipment_stop_active)) {
+  const bool running = datalayer.system.status.inverter_allows_contactor_closing &&
+                       datalayer.system.status.system_status != FAULT && !datalayer.system.info.equipment_stop_active;
+  update_balance_when_full(running);
+  if (running) {
     // Carry on: 0x221 DRIVE state & reset power down timer
-    vehicleState = CAR_DRIVE;
+    vehicleState = datalayer_tesla->balance_when_full == TeslaBalance::Active ? CONDITIONING : CAR_DRIVE;
     powerDownSeconds = 9;
   } else {
     // Faulted state, or inverter blocks contactor closing
@@ -1203,6 +1205,10 @@ void TeslaBattery::
       vehicleState = CAR_OFF;
       powerDownSeconds--;
     }
+  }
+
+  if (vehicleState == CONDITIONING) {
+    datalayer_battery->status.max_charge_power_W = 0;  // The BMS isn't ready to be charged in this mode
   }
 
   printFaultCodesIfActive();
@@ -1227,6 +1233,84 @@ void TeslaBattery::
 
   logging.printf("HV: %.2f V, 12V: %.2f V, 12V current: %.2f A.\n", (battery_dcdcHvBusVolt * 0.1),
                  (battery_dcdcLvBusVolt * 0.01), (battery_dcdcLvOutputCurrent * 0.1));
+}
+
+/* The BMS balances by itself with the contactors closed when 0x221 says "Conditioning" instead of "Drive". That is sent
+   once the pack is full and nothing flows, until the BMS is done or the current returns.
+   From matvey83, https://github.com/matvey83/BYD-Battery-Emulator-For-Gen24 (GPL-3.0), shortened. */
+void TeslaBattery::update_balance_when_full(bool running) {
+  static constexpr uint32_t REST_MS = 3 * 60 * 1000;
+  static constexpr uint32_t IDLE_MS = 30 * 60 * 1000;
+  static constexpr uint32_t LONGEST_MS = 12 * 60 * 60 * 1000;  // For a BMS that doesn't tell what it does
+  static constexpr uint32_t CHARGE_MS = 30 * 1000;
+  static constexpr int REST_DA = 10;
+  static constexpr int IN_USE_DA = 20;
+  static constexpr uint16_t FULL_PPTT = 10000;
+  static constexpr uint16_t USED_PPTT = 200;
+  static constexpr uint16_t BELOW_MAX_MV = 100;  // 3.55 V for LFP, 4.15 V for the others
+  static constexpr uint8_t BALANCE_STATE_IDLE = 0;
+
+  TeslaBalance& phase = datalayer_tesla->balance_when_full;
+  const auto& status = datalayer_battery->status;
+  const uint32_t now = millis();
+  if (status.CAN_battery_still_alive == 0) {
+    datalayer_tesla->BMS_balanceState_seen = false;
+  }
+  if (!user_selected_tesla_balance_when_full || user_selected_battery_type != BatteryType::TeslaModel3Y || !running ||
+      status.CAN_battery_still_alive == 0 || datalayer.battery_settings.user_requests_balancing) {
+    phase = TeslaBalance::Off;
+    return;
+  }
+
+  const int current_dA = status.current_dA;  // Positive = charging
+  const bool full =
+      status.reported_soc >= FULL_PPTT || status.real_soc >= FULL_PPTT ||
+      (cellvoltagesRead && status.cell_max_voltage_mV + BELOW_MAX_MV >= datalayer_battery->info.max_cell_voltage_mV);
+  balance_charge_ms = current_dA >= IN_USE_DA ? balance_charge_ms : now;
+  const bool charged_again = now - balance_charge_ms >= CHARGE_MS;
+  const bool used = status.real_soc + USED_PPTT <= balance_soc_pptt;
+
+  switch (phase) {
+    case TeslaBalance::Off:
+      if (full) {  // Remembered: the voltage falls as soon as the charging ends
+        phase = TeslaBalance::Waiting;
+        balance_soc_pptt = status.real_soc;
+        balance_phase_ms = now;
+      }
+      break;
+    case TeslaBalance::Waiting:
+      if (used || (charged_again && !full)) {
+        phase = TeslaBalance::Off;
+      } else if (abs(current_dA) >= REST_DA) {
+        balance_phase_ms = now;
+      } else if (now - balance_phase_ms >= REST_MS) {
+        phase = TeslaBalance::Active;
+        balance_phase_ms = balance_idle_ms = now;
+      }
+      break;
+    case TeslaBalance::Active: {
+      const bool seen = datalayer_tesla->BMS_balanceState_seen;
+      balance_idle_ms = seen && datalayer_tesla->BMS_balanceState == BALANCE_STATE_IDLE ? balance_idle_ms : now;
+      if (abs(current_dA) >= IN_USE_DA) {
+        phase = TeslaBalance::Waiting;
+        balance_phase_ms = now;
+      } else if (now - balance_idle_ms >= IDLE_MS || (!seen && now - balance_phase_ms >= LONGEST_MS)) {
+        phase = TeslaBalance::Done;
+      }
+      break;
+    }
+    case TeslaBalance::Done:
+      if (used || charged_again) {
+        phase = TeslaBalance::Off;
+      }
+      break;
+  }
+}
+
+String TeslaBattery::advice() {
+  return datalayer_tesla->balance_when_full == TeslaBalance::Active
+             ? String("Батарея балансується, тому заряд поки 0 Вт")
+             : String();
 }
 
 // 0x3B2 BMS_log2 mux 0: pack CAC (0.1 Ah) and min/max brick IDs (ID - 1). B was verified on a 2024.8.9+ pack, A not.
@@ -1778,6 +1862,13 @@ void TeslaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
         battery_reservedConfig =
             (rx_frame.data.u8[1] &
              (0x1F));  //8|5@1+ (1,0) [0|31] ""//0 "BMS_CONFIG_0" 1 "BMS_CONFIG_1" 10 "BMS_CONFIG_10" 11 "BMS_CONFIG_11" 12 "BMS_CONFIG_12" 13 "BMS_CONFIG_13" 14 "BMS_CONFIG_14" 15 "BMS_CONFIG_15" 16 "BMS_CONFIG_16" 17 "BMS_CONFIG_17" 18 "BMS_CONFIG_18" 19 "BMS_CONFIG_19" 2 "BMS_CONFIG_2" 20 "BMS_CONFIG_20" 21 "BMS_CONFIG_21" 22 "BMS_CONFIG_22" 23 "BMS_CONFIG_23" 24 "BMS_CONFIG_24" 25 "BMS_CONFIG_25" 26 "BMS_CONFIG_26" 27 "BMS_CONFIG_27" 28 "BMS_CONFIG_28" 29 "BMS_CONFIG_29" 3 "BMS_CONFIG_3" 30 "BMS_CONFIG_30" 31 "BMS_CONFIG_31" 4 "BMS_CONFIG_4" 5 "BMS_CONFIG_5" 6 "BMS_CONFIG_6" 7 "BMS_CONFIG_7" 8 "BMS_CONFIG_8" 9 "BMS_CONFIG_9" ;
+      }
+      break;
+    case 0x372:  // BMS_log1, multiplexed. Mux page 3 carries the balancing state
+      datalayer_battery->status.CAN_battery_still_alive = CAN_STILL_ALIVE;
+      if (rx_frame.data.u8[0] == 3) {
+        datalayer_tesla->BMS_balanceState = rx_frame.data.u8[1] & 0x0F;  //8|4@1+ (1,0)
+        datalayer_tesla->BMS_balanceState_seen = true;
       }
       break;
     case 0x3B2:  // BMS_log2, multiplexed. Mux page 0 carries the pack CAC, a page is sent about every 30 s
@@ -2832,6 +2923,10 @@ void TeslaBattery::transmit_can(unsigned long currentMillis) {
         generateMuxFrameCounterChecksum(TESLA_221_DRIVE_Mux1, frameCounter_TESLA_221, 52, 4, 56, 8);
         transmit_can_frame(&TESLA_221_DRIVE_Mux1);
       }
+    } else if (vehicleState == CONDITIONING) {
+      CAN_frame& frame = alternateMux ? TESLA_221_CONDITIONING_Mux0 : TESLA_221_CONDITIONING_Mux1;
+      generateMuxFrameCounterChecksum(frame, frameCounter_TESLA_221, 52, 4, 56, 8);
+      transmit_can_frame(&frame);
     } else if (vehicleState == ACCESSORY) {
       if (alternateMux) {
         generateMuxFrameCounterChecksum(TESLA_221_ACCESSORY_Mux0, frameCounter_TESLA_221, 52, 4, 56, 8);

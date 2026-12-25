@@ -19,6 +19,7 @@
 #include "../../devboard/utils/logging.h"
 #include "../../devboard/webserver/webserver.h"
 #include "../../devboard/wifi/wifi.h"
+#include "../../inverter/DISCHARGE-STOP.h"
 #include "../../inverter/INVERTERS.h"
 #include "../../shunt/CAB500.h"
 #include "../../shunt/QNHCK2-16.h"
@@ -165,6 +166,7 @@ void init_stored_settings() {
   user_selected_inverter_foxess_modules = settings.getUInt("FOXESSMODULES", 0);
   user_selected_inverter_contactor_mode = (inverter_contactor_mode_enum)settings.getUInt("INVICNT", 0);
   user_selected_inverter_deye_workaround = settings.getBool("DEYEBYD", false);
+  user_selected_inverter_discharge_stop = settings.getBool("DISCHVSTOP", false);
   user_selected_inverter_offgrid = settings.getBool("INVOFFGRID", false);
   user_selected_inverter_long_CAN_timeout = settings.getBool("SLOWCANINV", false);
   user_selected_LEAF_interlock_mandatory = settings.getBool("INTERLOCKREQ", false);
@@ -186,6 +188,7 @@ void init_stored_settings() {
   user_selected_daly_power_at_0_degree_C = settings.getUInt("DALYPWR0C", 800);
   user_selected_use_estimated_SOC = settings.getBool("SOCESTIMATED", false);
   user_selected_use_estimated_charge_limits = settings.getBool("CHGESTIMATED", false);
+  user_selected_tesla_balance_when_full = settings.getBool("TESLABALFULL", false);
   user_selected_tesla_digital_HVIL = settings.getBool("DIGITALHVIL", false);
 #ifndef SMALL_FLASH_DEVICE
   user_selected_bmw_i3_soc_havrla = settings.getUInt("BMWI3SOCHAVR", user_selected_bmw_i3_soc_havrla);

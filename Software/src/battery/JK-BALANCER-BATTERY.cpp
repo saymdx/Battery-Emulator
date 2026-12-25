@@ -123,6 +123,72 @@ static bool load_soc(KeptSoc& kept) {
   return ok;
 }
 
+// ── The capacity, measured by whole cycles ──
+
+struct KeptCapacity {
+  float nominal_Ah;  // Learned for this one. Another one in the settings starts it over
+  float learned_Ah;
+  float measured_Ah;
+};
+
+static void save_capacity(const KeptCapacity& kept) {
+  Preferences prefs;
+  prefs.begin("batterySettings", false);
+  prefs.putBytes("JKCAP", &kept, sizeof(kept));
+  prefs.end();
+}
+
+static bool load_capacity(KeptCapacity& kept) {
+  Preferences prefs;
+  prefs.begin("batterySettings", true);
+  const bool ok = prefs.isKey("JKCAP") && prefs.getBytes("JKCAP", &kept, sizeof(kept)) == sizeof(kept);
+  prefs.end();
+  return ok && fabsf(kept.nominal_Ah - user_config.capacity_Ah) < 0.01f && kept.learned_Ah >= 0.4f * kept.nominal_Ah &&
+         kept.learned_Ah <= 1.3f * kept.nominal_Ah;
+}
+
+void JkBalancerBattery::learn_capacity(float dt, float moved_Ah) {
+  if (forget_capacity_wanted) {
+    forget_capacity_wanted = false;
+    capacity = JkCapacity{};
+    logic.config.capacity_Ah = nominal_Ah;
+    save_capacity({nominal_Ah, 0, 0});
+  }
+  // A discharger on a group takes its current past the sensor
+  const bool trusted = logic.config.has_sensor && in.sensor_ms < FRESH_MS && in.complete && in.silent_ms < FRESH_MS &&
+                       dt < FRESH_MS / 1000 && !leveling();
+  if (capacity.update(dt, moved_Ah, logic.known_soc(), trusted, nominal_Ah)) {
+    logic.config.capacity_Ah = capacity.capacity();
+    save_capacity({nominal_Ah, capacity.capacity(), capacity.measured()});
+  }
+}
+
+// Only what stays: the resistance is measured while balancing and jumps at times
+void JkBalancerBattery::watch_wires() {
+  static constexpr uint8_t SURE_S = 60;
+  for (int i = 0; i < JK_BALANCERS; i++) {
+    if (!places[i].used) {
+      bad_wires[i] = 0;
+      memset(wire_s[i], 0, sizeof(wire_s[i]));
+      continue;
+    }
+    const uint32_t bad = jk_bad_wires(readings[i]);
+    for (int c = 0; c < JK_CELLS; c++) {
+      uint8_t& s = wire_s[i][c];
+      if (bad >> c & 1) {
+        s = s < SURE_S ? s + 1 : SURE_S;
+      } else {
+        s = s > 0 ? s - 1 : 0;
+      }
+      if (s == SURE_S) {
+        bad_wires[i] |= 1UL << c;
+      } else if (s == 0) {
+        bad_wires[i] &= ~(1UL << c);
+      }
+    }
+  }
+}
+
 void JkBalancerBattery::keep_soc(uint32_t now) {
   const float soc = logic.output().soc;
   if (fabsf(soc - kept_soc) < 1 && now - kept_ms < INTERVAL_60_S * 60) {
@@ -155,6 +221,12 @@ void JkBalancerBattery::setup() {
   datalayer.system.info.battery_protocol[63] = '\0';
 
   logic.config = user_config;
+  nominal_Ah = user_config.capacity_Ah;
+  KeptCapacity known;
+  if (load_capacity(known)) {
+    capacity.restore(known.learned_Ah, known.measured_Ah);
+    logic.config.capacity_Ah = known.learned_Ah;
+  }
   logic.config.has_sensor =
       user_selected_shunt_type == ShuntType::Cab500 || user_selected_shunt_type == ShuntType::Qnhck2_16;
   KeptSoc kept;
@@ -329,6 +401,8 @@ void JkBalancerBattery::update_values() {
     discharged_Wh -= moved_Ah * V;
     discharged_Ah -= moved_Ah;
   }
+  learn_capacity(dt, moved_Ah);
+  watch_wires();
   compare_groups(now);
   publish(now);
   raise_events();
@@ -378,11 +452,12 @@ void JkBalancerBattery::publish(uint32_t now) {
   status.max_discharge_power_W = (uint32_t)(out.discharge_A * pack_V);
   status.total_charged_battery_Wh = (int32_t)charged_Wh;
   status.total_discharged_battery_Wh = (int32_t)discharged_Wh;
-  // Nothing measures its health: an estimate by the cycles, 80 % after as many as such cells are usually good for
-  const float cycles = discharged_Ah / config.capacity_Ah;
+  const float cycles = discharged_Ah / nominal_Ah;
+  // Until the capacity has been measured: 80 % after as many cycles as such cells are usually good for
   const float worn = cycles / (config.lfp ? 6000 : 1500) * 2000;
   status.cycle_count = (uint16_t)(cycles > 65535 ? 65535 : cycles);
-  status.soh_pptt = (uint16_t)(10000 - (worn > 5000 ? 5000 : worn));
+  const float health = capacity.capacity() > 0 ? capacity.capacity() / nominal_Ah * 10000 : 10000 - fminf(worn, 5000);
+  status.soh_pptt = (uint16_t)fminf(health, 10000);
   status.real_bms_status = in.silent_ms > INTERVAL_10_S ? BMS_DISCONNECTED : BMS_ACTIVE;
 }
 
@@ -404,14 +479,16 @@ void JkBalancerBattery::raise_events() {
   show(EVENT_JK_NO_TEMPERATURE, in.complete && temperature_missing, 0);
 
   float Ah[JK_BALANCERS];
-  int uneven = 0, stop = 0;
+  int uneven = 0, stop = 0, wire = 0;
   const bool known = level_plan(places, Ah);
   for (int i = JK_BALANCERS - 1; i >= 0; i--) {
     uneven = known && Ah[i] > 0 && leveling_ms[i] == 0 ? i + 1 : uneven;
     stop = level_stop[i] != LevelStop::None ? i + 1 : stop;
+    wire = bad_wires[i] != 0 ? i + 1 : wire;
   }
   show(EVENT_JK_GROUPS_UNEVEN, uneven != 0, uneven);
   show(EVENT_JK_LEVELER_OFF, stop != 0, stop);
+  show(EVENT_JK_WIRE_RESISTANCE, wire != 0, wire);
 }
 
 bool JkBalancerBattery::contactors_must_open() {
@@ -789,7 +866,7 @@ String JkBalancerBattery::status_json() {
   const JkOutput out = logic.output();
   const uint32_t calibrating = calibrating_ms;
   String json;
-  json.reserve(7000);
+  json.reserve(8000);
   json += "{\"can\":" + String(yes(user_selected_jk_can)) + ",\"lfp\":" + yes(logic.config.lfp);
   json += ",\"ready\":" + String(yes(in.complete)) + ",\"soc\":" + String(out.soc, 1) + ",\"V\":" + String(pack_V, 1);
   json += ",\"A\":" + String(in.current_A, 1) + ",\"sensor\":" + yes(logic.config.has_sensor) +
@@ -802,7 +879,9 @@ String JkBalancerBattery::status_json() {
   json += ",\"open\":" + String((int)out.open) +
           ",\"closed\":" + yes(contactor_control_enabled && datalayer.system.status.contactors_engaged == 1) +
           ",\"gpio\":" + yes(contactor_control_enabled) + ",\"startNo\":" + yes(start_refused);
-  json += ",\"cycles\":" + String(discharged_Ah / logic.config.capacity_Ah, 1);
+  json += ",\"cycles\":" + String(discharged_Ah / nominal_Ah, 1);
+  json += ",\"cap\":{\"nom\":" + String(nominal_Ah, 0) + ",\"real\":" + String(capacity.capacity(), 1) +
+          ",\"last\":" + String(capacity.measured(), 1) + "}";
   json += ",\"cal\":" + String(calibrating ? (CALIBRATION_MAX_MS - (now - calibrating)) / 1000 : 0) +
           ",\"trust\":" + yes(user_selected_jk_trust_meter);
   float Ah[JK_BALANCERS];
@@ -844,11 +923,13 @@ String JkBalancerBattery::status_json() {
     json += ",\"balA\":" + String(r.balance_mA / 1000.0f, 2);
     const float ratio = correction(all, i);
     json += ",\"ratio\":" + String(all[i].ratio, 6) + ",\"corr\":" + String(ratio, 6) + ",\"v\":[";
-    if (r.heard_ms != 0) {
-      const int cells = r.seen ? 32 - __builtin_clz(r.seen) : 0;
-      for (int c = 0; c < cells; c++) {
-        json += (c ? "," : "") + String((r.seen >> c & 1) ? r.mV[c] : 0);
-      }
+    const int cells = r.heard_ms != 0 && r.seen ? 32 - __builtin_clz(r.seen) : 0;
+    for (int c = 0; c < cells; c++) {
+      json += (c ? "," : "") + String((r.seen >> c & 1) ? r.mV[c] : 0);
+    }
+    json += "],\"badW\":" + String(bad_wires[i]) + ",\"mOhm\":[";
+    for (int c = 0; c < cells; c++) {
+      json += (c ? "," : "") + String((r.seen >> c & 1) ? r.wire_mOhm[c] : 0);
     }
     json += "]}";
   }
