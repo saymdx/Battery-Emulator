@@ -775,7 +775,7 @@
 
         <div class="settings-card needs-hw no-radio">
         <h3>Empty battery and restart</h3>
-        <div style='display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; align-items: center;'>
+        <div class='sg'>
         <label>Wait for a charge with 0 A: </label>
         <input type='checkbox' name='WAITCHARGE' value='on' %WAITCHARGE% />
 
