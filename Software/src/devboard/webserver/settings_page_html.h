@@ -987,6 +987,7 @@
         )rawliteral" GPIOOPT2_SETTING R"rawliteral(
         )rawliteral" GPIOOPT3_SETTING R"rawliteral(
         )rawliteral" GPIOOPT4_SETTING R"rawliteral(
+        )rawliteral" GPIOOPT7_SETTING R"rawliteral(
         )rawliteral" GPIOOPT5_SETTING R"rawliteral(
         )rawliteral" GPIOOPT6_SETTING R"rawliteral(
 

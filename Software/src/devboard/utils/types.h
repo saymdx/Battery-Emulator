@@ -140,7 +140,7 @@ const char* get_charging_status_text(int32_t current_dA, bool inverter_limits_ch
 enum class GPIOOPT1 {
   // T-2CAN: WUP1/WUP2 on GPIO1/GPIO2
   DEFAULT_OPT = 0,
-  // T-2CAN: SDA/SCL on GPIO1/GPIO2
+  // T-2CAN: Default, SDA/SCL on GPIO1/GPIO2
   I2C_DISPLAY_SSD1306 = 1,
   // T-2CAN: ESTOP on GPIO1, BMS_POWER on GPIO2
   ESTOP_BMS_POWER = 2,
@@ -170,9 +170,17 @@ enum class GPIOOPT4 {
   I2C_DISPLAY_SSD1306 = 1,
   Highest
 };
+enum class GPIOOPT7 {
+  // T-CAN485: Default, SDA/SCL on PIN32/PIN33. The contactors take them back when GPIO contactor control is on
+  I2C_DISPLAY_SSD1306 = 0,
+  // T-CAN485: Contactors on PIN32/PIN33
+  CONTACTORS = 1,
+  Highest
+};
 extern GPIOOPT2 user_selected_gpioopt2;
 extern GPIOOPT3 user_selected_gpioopt3;
 extern GPIOOPT4 user_selected_gpioopt4;
+extern GPIOOPT7 user_selected_gpioopt7;
 #endif  // HW_LILYGO
 #ifdef HW_STARK
 enum class GPIOOPT5 {

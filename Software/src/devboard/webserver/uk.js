@@ -155,6 +155,8 @@ BMS Power pin|Контакт живлення BMS
 SMA enable pin|Контакт дозволу SMA
 µSD Slot|Роз’єм µSD
 µSD Card|Картка µSD
+Pins 32 and 33|Контакти 32 і 33
+I2C Display (SSD1306)|Екран I2C (SSD1306)
 Off|Вимкнено
 No Workaround|Без змін
 

@@ -89,6 +89,8 @@
     "WEBENABLED": "Журнал роботи доступний через веб. На головній з'явиться кнопка «Журнал».",
     "USBENABLED": "УВАГА: сповільнює плату! Журнал через кабель USB. Без потреби не вмикайте.",
     "CANLOGUSB": "УВАГА: сповільнює плату! Запис повідомлень CAN через кабель USB. Без потреби не вмикайте. Див. [CAN logging](setup/can_related/can_logging/#usb).",
+    "GPIOOPT1": "Що підключено до роз’єму з контактами 1 і 2. Екран I2C: SDA = 1, SCL = 2.",
+    "GPIOOPT7": "Екран I2C: SDA = 32, SCL = 33. Якщо ввімкнено керування контакторами через GPIO або зовнішній передзаряд, чи для сигналу SMA вибрано контакт 33, екран не вмикається.",
     "SDLOGENABLED": "Store logs on an SD card. Only works on hardware with SD-card slot. See [SD card](setup/software/webserver_guide/#sd-card).",
     "CANLOGSD": "Store incoming/outgoing CAN messages on SD card. Only works on hardware with SD-card slot. See [CAN logging](setup/can_related/can_logging/#sd-card).",
     "SYSLOGEN": "Надсилати журнал на віддалений сервер syslog. Див. [Remote syslog](setup/software/webserver_guide/#remote-syslog).",

@@ -1,8 +1,6 @@
 // A realtime display of battery status and events, using a I2C-connected 128x64
 // OLED display based on the SSD1306 / SSD1309 driver.
 
-#ifndef SMALL_FLASH_DEVICE
-
 #include "../../battery/BATTERIES.h"
 #include "../../datalayer/battery_aggregate.h"
 #include "../../datalayer/datalayer.h"
@@ -14,6 +12,9 @@
 #include "../network/network_status.h"
 #include "../utils/events.h"
 #include "../utils/logging.h"
+#ifdef HW_LILYGO2CAN
+#include "../../shunt/Shunt.h"
+#endif
 #include "fonts.h"
 #include "ssd130x_init.h"
 
@@ -176,6 +177,11 @@ static uint16_t find_display_address() {
 #endif
 
 void init_display() {
+#ifdef HW_LILYGO2CAN
+  if (user_selected_shunt_type == ShuntType::Qnhck2_16) {
+    return;  // This current sensor is read on the display's SDA pin
+  }
+#endif
   auto display_sda = esp32hal->DISPLAY_SDA_PIN();
   auto display_scl = esp32hal->DISPLAY_SCL_PIN();
 
@@ -524,5 +530,3 @@ void update_display() {
   }
   lastUpdateMillis = currentMillis;
 }
-
-#endif  // SMALL_FLASH_DEVICE

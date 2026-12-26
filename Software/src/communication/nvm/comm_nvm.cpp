@@ -281,12 +281,13 @@ void init_stored_settings() {
   datalayer.system.info.CPU_measurement_enabled = settings.getBool("MEASURECPUTEMP", false);
   datalayer.system.info.CPU_temperature_calibration_offset = settings.getInt("CPUTEMPOFFSET", 0);
 #ifdef HW_LILYGO2CAN
-  user_selected_gpioopt1 = (GPIOOPT1)settings.getUInt("GPIOOPT1", 0);
+  user_selected_gpioopt1 = (GPIOOPT1)settings.getUInt("GPIOOPT1", (int)GPIOOPT1::I2C_DISPLAY_SSD1306);
 #endif
 #ifdef HW_LILYGO
   user_selected_gpioopt2 = (GPIOOPT2)settings.getUInt("GPIOOPT2", 0);
   user_selected_gpioopt3 = (GPIOOPT3)settings.getUInt("GPIOOPT3", 0);
   user_selected_gpioopt4 = (GPIOOPT4)settings.getUInt("GPIOOPT4", 0);
+  user_selected_gpioopt7 = (GPIOOPT7)settings.getUInt("GPIOOPT7", (int)GPIOOPT7::I2C_DISPLAY_SSD1306);
 #endif
 #ifdef HW_STARK
   user_selected_gpioopt5 = (GPIOOPT5)settings.getUInt("GPIOOPT5", 0);

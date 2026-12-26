@@ -268,6 +268,17 @@ const char* name_for_gpioopt4(GPIOOPT4 option) {
       return nullptr;
   }
 }
+
+const char* name_for_gpioopt7(GPIOOPT7 option) {
+  switch (option) {
+    case GPIOOPT7::I2C_DISPLAY_SSD1306:
+      return "I2C Display (SSD1306)";
+    case GPIOOPT7::CONTACTORS:
+      return "Contactors";
+    default:
+      return nullptr;
+  }
+}
 #endif  // HW_LILYGO
 
 #ifdef HW_STARK
@@ -638,8 +649,8 @@ String settings_processor(const String& var, BatteryEmulatorSettingsStore& setti
 
 #ifdef HW_LILYGO2CAN
   if (var == "GPIOOPT1") {
-    return options_for_enum_with_none((GPIOOPT1)settings.getUInt("GPIOOPT1", (int)GPIOOPT1::DEFAULT_OPT),
-                                      name_for_gpioopt1, GPIOOPT1::DEFAULT_OPT);
+    return options_for_enum_with_none((GPIOOPT1)settings.getUInt("GPIOOPT1", (int)GPIOOPT1::I2C_DISPLAY_SSD1306),
+                                      name_for_gpioopt1, GPIOOPT1::I2C_DISPLAY_SSD1306);
   }
 #endif
 #ifdef HW_LILYGO
@@ -656,6 +667,11 @@ String settings_processor(const String& var, BatteryEmulatorSettingsStore& setti
   if (var == "GPIOOPT4") {
     return options_for_enum_with_none((GPIOOPT4)settings.getUInt("GPIOOPT4", (int)GPIOOPT4::DEFAULT_SD_CARD),
                                       name_for_gpioopt4, GPIOOPT4::DEFAULT_SD_CARD);
+  }
+
+  if (var == "GPIOOPT7") {
+    return options_for_enum_with_none((GPIOOPT7)settings.getUInt("GPIOOPT7", (int)GPIOOPT7::I2C_DISPLAY_SSD1306),
+                                      name_for_gpioopt7, GPIOOPT7::I2C_DISPLAY_SSD1306);
   }
 #endif  // HW_LILYGO
 #ifdef HW_STARK
@@ -1559,6 +1575,18 @@ String qnhck_zero_text(uint16_t zero_mV) {
   )rawliteral"
 #else
 #define GPIOOPT4_SETTING ""
+#endif
+
+#ifdef HW_LILYGO
+#define GPIOOPT7_SETTING \
+  R"rawliteral(
+    <label for="GPIOOPT7">Pins 32 and 33:</label>
+    <select id="GPIOOPT7" name="GPIOOPT7">
+      %GPIOOPT7%
+    </select>
+  )rawliteral"
+#else
+#define GPIOOPT7_SETTING ""
 #endif
 
 #ifdef HW_STARK

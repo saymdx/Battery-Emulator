@@ -5,6 +5,9 @@
 
 #include "../utils/types.h"
 
+extern bool contactor_control_enabled;
+extern bool precharge_control_enabled;
+
 class LilyGoHal : public Esp32Hal {
  public:
   const char* name() { return "LilyGo T-CAN485"; }
@@ -54,7 +57,7 @@ class LilyGoHal : public Esp32Hal {
   // CT clamp input ("Custom Clamp" shunt type). GPIO15 is ADC2_CH3: on the classic ESP32, ADC2
   // cannot be sampled while Wi-Fi is running, so analogReadMilliVolts() fails and the current reads
   // 0 A whenever Wi-Fi (STA or AP) is up. GPIO15 is also a strapping pin and is shared with the
-  // SD card MOSI, the SSD1306 SDA and the second battery contactor output.
+  // SD card MOSI and the second battery contactor output.
   virtual gpio_num_t CHADEMO_CT_PIN() { return GPIO_NUM_15; }  // ADC2_CH3
 
 #endif  // SMALL_FLASH_DEVICE
@@ -130,21 +133,13 @@ class LilyGoHal : public Esp32Hal {
   // Momentary push-button that can be long-pressed at runtime to start the Wi-Fi AP.
   virtual gpio_num_t AP_BUTTON_PIN() { return GPIO_NUM_0; }
 
-#ifndef SMALL_FLASH_DEVICE
-  // i2c display
-  virtual gpio_num_t DISPLAY_SDA_PIN() {
-    if (user_selected_gpioopt4 == GPIOOPT4::I2C_DISPLAY_SSD1306) {
-      return GPIO_NUM_15;
-    }
-    return GPIO_NUM_NC;
+  // i2c display, on the pins of the contactors unless something else that is switched on needs them
+  static bool display_has_pins_32_33() {
+    return user_selected_gpioopt7 == GPIOOPT7::I2C_DISPLAY_SSD1306 && !contactor_control_enabled &&
+           !precharge_control_enabled && user_selected_gpioopt3 != GPIOOPT3::SMA_ENABLE_33;
   }
-  virtual gpio_num_t DISPLAY_SCL_PIN() {
-    if (user_selected_gpioopt4 == GPIOOPT4::I2C_DISPLAY_SSD1306) {
-      return GPIO_NUM_14;
-    }
-    return GPIO_NUM_NC;
-  }
-#endif  // SMALL_FLASH_DEVICE
+  virtual gpio_num_t DISPLAY_SDA_PIN() { return display_has_pins_32_33() ? GPIO_NUM_32 : GPIO_NUM_NC; }
+  virtual gpio_num_t DISPLAY_SCL_PIN() { return display_has_pins_32_33() ? GPIO_NUM_33 : GPIO_NUM_NC; }
 
   std::vector<comm_interface> available_interfaces() {
     return {comm_interface::Modbus, comm_interface::RS485, comm_interface::CanNative, comm_interface::CanAddonMcp2515,

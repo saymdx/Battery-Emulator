@@ -115,9 +115,7 @@ void connectivity_loop(void*) {
   energy_forecast_init();
   init_webserver();
 
-#ifndef SMALL_FLASH_DEVICE
   init_display();
-#endif
 
   // "Start ESPNow at boot" setting. ESP-NOW can still be started later at runtime.
   if (espnow_enabled) {
@@ -128,9 +126,7 @@ void connectivity_loop(void*) {
     START_TIME_MEASUREMENT(wifi);
     wifi_monitor();
 
-#ifndef SMALL_FLASH_DEVICE
     update_display();
-#endif
 
     // Always called: ESP-NOW can also be started and stopped at runtime (MQTT "ESPNOW_RUN"),
     // and update_espnow() returns immediately while it is not running.
