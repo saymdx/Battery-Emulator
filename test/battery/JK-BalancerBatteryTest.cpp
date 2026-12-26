@@ -7,6 +7,7 @@
 #include "../../Software/src/communication/contactorcontrol/comm_contactorcontrol.h"
 #include "../../Software/src/datalayer/datalayer.h"
 #include "../../Software/src/devboard/utils/events.h"
+#include "../../Software/src/inverter/INVERTERS.h"
 #include "../../Software/src/shunt/Shunt.h"
 
 enum SeqState { DISCONNECTED, START_PRECHARGE, PRECHARGE, POSITIVE, PRECHARGE_OFF, COMPLETED, SHUTDOWN_REQUESTED };
@@ -18,6 +19,7 @@ class JkBalancerBatteryTest : public ::testing::Test {
   void SetUp() override {
     datalayer = DataLayer();
     init_events();
+    inverter = nullptr;  // One left by another test would decide about the contactors
     set_millis64(1000000);
     now = 1000000;
     for (int i = 0; i < JK_BALANCERS; i++) {
@@ -162,6 +164,7 @@ TEST_F(JkBalancerBatteryTest, MissingTemperatureSensorIsOnlyAWarning) {
 TEST_F(JkBalancerBatteryTest, ContactorsFollowTheBattery) {
   contactor_control_enabled = true;
   contactorStatus = COMPLETED;
+  battery_detected = false;  // Not to go on to the precharge, whatever ran before
   datalayer.system.status.system_status = ACTIVE;
   datalayer.system.status.inverter_allows_contactor_closing = true;
   second(120);
