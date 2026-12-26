@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "../Software/src/battery/BATTERIES.h"
 #include "../Software/src/datalayer/datalayer.h"
 #include "../Software/src/devboard/hal/hal.h"
 #include "../Software/src/devboard/safety/safety.h"
@@ -28,6 +29,7 @@ void setup_can_inverter_test() {
   if (!inverter) {
     // BydCan: a plain CAN inverter without the SMA startup grace window,
     // so EVENT_CAN_INVERTER_MISSING is raised without needing to advance millis()
+    user_selected_battery_type = BatteryType::None;  // Some refuse an inverter on their CAN bus
     user_selected_inverter_protocol = InverterProtocolType::BydCan;
     setup_inverter();
   }

@@ -288,6 +288,7 @@
   XX(EVENT_EMPTY_OPEN)                       \
   XX(EVENT_RADIO_LINK_LOST)                  \
   XX(EVENT_RADIO_BATTERY_FAULT)              \
+  XX(EVENT_BATTERY_NEEDS_OWN_CAN)            \
   XX(EVENT_NOF_EVENTS)
 
 typedef enum { EVENTS_ENUM_TYPE(GENERATE_ENUM) } EVENTS_ENUM_TYPE;

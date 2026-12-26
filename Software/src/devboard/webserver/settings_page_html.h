@@ -478,6 +478,16 @@
         }
       }
     }
+    //BATTERIES.h: battery_fits_inverter(). 5 = BydAtto3, 35 = VolvoSpa, 0 = no inverter, 29 = over radio
+    const inv = document.querySelector('select[name="inverter"]');
+    const invComm = document.querySelector('select[name="INVCOMM"]');
+    if (battType && (battType.value === '5' || battType.value === '35') && inv && inv.value !== '0' &&
+        inv.value !== '29' && isCan(+invComm.value) &&
+        ()rawliteral" OWN_CAN_ONE_BUS R"rawliteral( || selects.some((sel) => sel.value === invComm.value))) {
+      alert(')rawliteral" OWN_CAN_MESSAGE R"rawliteral(');
+      inv.focus();
+      return false;
+    }
     return true;
   }
 

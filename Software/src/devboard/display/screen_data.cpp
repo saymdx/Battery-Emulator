@@ -60,6 +60,8 @@ const char* screen_event_text(EVENTS_ENUM_TYPE event) {
       return "Нема радіозв'язку";
     case EVENT_RADIO_BATTERY_FAULT:
       return "Аварія біля батареї";
+    case EVENT_BATTERY_NEEDS_OWN_CAN:
+      return "Конфлікт на шині CAN";
     case EVENT_BATTERY_CHG_DISCHG_STOP_REQ:
       return battery && battery->own_supply_latch() ? "Замало 12 В" : "Батарея просить стоп";
     case EVENT_BATTERY_CHG_STOP_REQ:

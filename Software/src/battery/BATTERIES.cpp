@@ -77,13 +77,13 @@ Battery* battery3 = nullptr;
 
 std::vector<BatteryType> supported_battery_types() {
 #ifdef SELECTED_ONLY
-  // The batteries kept in the T-CAN485 and T-2CAN images: Tesla on both, the others on the T-2CAN only.
-  // The BYD needs a CAN channel of its own, apart from the inverter's, which the T-CAN485 does not have.
+  // The batteries kept in the T-CAN485 and T-2CAN images. The JK balancers are read over Bluetooth, for which the
+  // T-CAN485 has too little RAM. Which inverters the others go with: battery_fits_inverter().
   return {
-      BatteryType::None,      BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX,
+      BatteryType::None,        BatteryType::TeslaModel3Y,      BatteryType::TeslaModelSX, BatteryType::VolvoSpa,
+      BatteryType::FordMachE,   BatteryType::FordF150Lightning, BatteryType::BydAtto3,
 #ifdef HW_LILYGO2CAN
-      BatteryType::VolvoSpa,  BatteryType::FordMachE,    BatteryType::FordF150Lightning,
-      BatteryType::BydAtto3,  BatteryType::JkBalancers,
+      BatteryType::JkBalancers,
 #endif  // HW_LILYGO2CAN
       BatteryType::RadioLink,
   };
@@ -315,6 +315,18 @@ String byd_cell_balance_times_json(uint8_t index) {
   return target ? target->cell_balance_times_json() : String();
 }
 
+bool battery_needs_own_can(BatteryType type) {
+  return type == BatteryType::VolvoSpa || type == BatteryType::BydAtto3;
+}
+
+bool battery_fits_inverter(BatteryType type, InverterProtocolType inverter_type, bool same_can, bool one_can) {
+  if (!battery_needs_own_can(type) || inverter_type == InverterProtocolType::None ||
+      inverter_type == InverterProtocolType::RadioLink || inverter_type_uses_rs485(inverter_type)) {
+    return true;
+  }
+  return !one_can && !same_can;
+}
+
 Battery* create_battery(BatteryType type) {
 #ifdef SELECTED_ONLY
   // Only the types offered by supported_battery_types(), so the rest is left out of the image
@@ -322,7 +334,6 @@ Battery* create_battery(BatteryType type) {
     case BatteryType::TeslaModel3Y:
     case BatteryType::TeslaModelSX:
       return new TeslaBattery();
-#ifdef HW_LILYGO2CAN
     case BatteryType::VolvoSpa:
       return new VolvoSpaBattery();
     case BatteryType::FordMachE:
@@ -331,6 +342,7 @@ Battery* create_battery(BatteryType type) {
       return new FordF150LightningBattery();
     case BatteryType::BydAtto3:
       return new BydAttoBattery();
+#ifdef HW_LILYGO2CAN
     case BatteryType::JkBalancers:
       return new JkBalancerBattery();
 #endif  // HW_LILYGO2CAN
@@ -653,11 +665,9 @@ void setup_battery() {
         case BatteryType::TeslaModelSX:
           battery2 = new TeslaBattery(&datalayer.battery2, &datalayer_extended.tesla_2, can_config.battery_double);
           break;
-#ifdef HW_LILYGO2CAN
         case BatteryType::BydAtto3:
           battery2 = new BydAttoBattery(&datalayer.battery2, &datalayer_extended.bydAtto3_2, can_config.battery_double);
           break;
-#endif  // HW_LILYGO2CAN
         default:
           break;
       }

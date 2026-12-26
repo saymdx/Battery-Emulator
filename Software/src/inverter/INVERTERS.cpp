@@ -1,5 +1,8 @@
 #include "INVERTERS.h"
 #include <type_traits>
+#include "../battery/BATTERIES.h"
+#include "../communication/can/comm_can.h"
+#include "../devboard/utils/events.h"
 
 //As of 2027, all new protocols are feature gated from the small flash devices
 //Add new integrations here
@@ -235,6 +238,15 @@ bool inverter_type_provides_shunt(InverterProtocolType type) {
 bool setup_inverter() {
   if (inverter) {
     return true;
+  }
+
+  // The settings page refuses this too, but the settings may be older than that. The event keeps the contactors open.
+  const bool same_can = can_config.inverter == can_config.battery ||
+                        (user_selected_second_battery && battery_supports_double(user_selected_battery_type) &&
+                         can_config.inverter == can_config.battery_double);
+  if (!battery_fits_inverter(user_selected_battery_type, user_selected_inverter_protocol, same_can)) {
+    set_event(EVENT_BATTERY_NEEDS_OWN_CAN, 0);
+    return false;
   }
 
 #ifdef SELECTED_ONLY

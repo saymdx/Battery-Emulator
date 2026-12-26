@@ -167,6 +167,14 @@ void register_save_settings_routes(AsyncWebServer& server) {
               }
             }
           }
+          const uint32_t inverterComm =
+              paramUInt("INVCOMM", settings.getUInt("INVCOMM", (int)comm_interface::CanNative));
+          for (int a = 0; a < batteryCount; a++) {
+            if (!battery_fits_inverter(batteryType, inverterType, batteryComm[a] == inverterComm)) {
+              request->send(400, "text/plain", OWN_CAN_MESSAGE);
+              return;
+            }
+          }
         }
 
         int numParams = request->params();

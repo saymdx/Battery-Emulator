@@ -23,6 +23,24 @@ Battery* create_battery(BatteryType type);
 bool battery_supports_double(BatteryType type);
 bool battery_supports_triple(BatteryType type);
 
+/* The Volvo and the BYD can't share a CAN bus with an inverter. The T-2CAN has a port for each of the two. The
+   T-CAN485 has one bus, so there these batteries work only with the inverter at the other end of the radio link. */
+#ifdef HW_LILYGO
+static constexpr bool BOARD_HAS_ONE_CAN = true;
+#define OWN_CAN_ONE_BUS "true"  // For the settings page
+#define OWN_CAN_MESSAGE                                                                                              \
+  "This battery cannot share the CAN bus with an inverter. On this board it works only with the radio link: choose " \
+  "the inverter board over radio as the inverter."
+#else
+static constexpr bool BOARD_HAS_ONE_CAN = false;
+#define OWN_CAN_ONE_BUS "false"
+#define OWN_CAN_MESSAGE "This battery cannot share a CAN port with the inverter. Choose different ports for them."
+#endif
+bool battery_needs_own_can(BatteryType type);
+// same_can: both are set to one CAN interface
+bool battery_fits_inverter(BatteryType type, InverterProtocolType inverter_type, bool same_can,
+                           bool one_can = BOARD_HAS_ONE_CAN);
+
 // Returns true if the integration writes datalayer.battery.info.total_capacity_Wh
 // itself, either from the BMS or from a model specific constant. For those the
 // stored "Battery capacity" setting is overwritten by the driver, so the web UI

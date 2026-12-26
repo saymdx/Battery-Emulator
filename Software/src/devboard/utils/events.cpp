@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <string.h>  // memchr, for the notice_events lookup
 #include <atomic>
+#include "../../battery/BATTERIES.h"
 #include "../../datalayer/datalayer.h"
 #include "../../devboard/hal/hal.h"
 #include "../../devboard/safety/safety.h"
@@ -302,6 +303,7 @@ void init_events(void) {
   events.entries[EVENT_EMPTY_OPEN].level = EVENT_LEVEL_ERROR;
   events.entries[EVENT_RADIO_LINK_LOST].level = EVENT_LEVEL_WARNING;
   events.entries[EVENT_RADIO_BATTERY_FAULT].level = EVENT_LEVEL_ERROR;
+  events.entries[EVENT_BATTERY_NEEDS_OWN_CAN].level = EVENT_LEVEL_ERROR;
 }
 
 void set_event(EVENTS_ENUM_TYPE event, int16_t data) {
@@ -636,6 +638,8 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
       return "No radio link to the other board. The inverter is told 0 A until it is back.";
     case EVENT_RADIO_BATTERY_FAULT:
       return "The board at the battery reports a fault. The reason is on the Events page of that board.";
+    case EVENT_BATTERY_NEEDS_OWN_CAN:
+      return OWN_CAN_MESSAGE;
     case EVENT_CELL_DEVIATION_CRITICAL:
       return "Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!";
     case EVENT_TEMPERATURE_LIMITS_CURRENT:

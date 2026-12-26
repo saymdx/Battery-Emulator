@@ -11,7 +11,7 @@
     "NTPSERVER": "Звідки плата бере точний час. Зазвичай адресу дає роутер, вона показана сірим. Якщо роутер не дає, плата питає pool.ntp.org, для цього потрібен інтернет. Можна вписати свою, наприклад ua.pool.ntp.org. Діє після перезавантаження. Див. [Clock](setup/software/webserver_guide/#clock).",
     "WIFICHANNEL": "Закріпити певний канал. 0 = вибрати автоматично.",
     "APPASSWORD": "Від 8 до 63 символів, лише латиниця, цифри та звичайні знаки.",
-    "battery": "Яку батарею підключено. Для кожної є сторінка зі схемою й налаштуваннями: [Batteries](battery/).",
+    "battery": "Яку батарею підключено. Для кожної є сторінка зі схемою й налаштуваннями: [Batteries](battery/). Volvo і BYD не можуть бути на одній шині CAN з інвертором. На T-2CAN дайте їм різні порти. На T-CAN485 вони працюють лише з радіозв'язком двох плат: інвертором виберіть «Плата біля інвертора (радіо)».",
     "CHGSTARQ": "BMS boot init determines the balancing behavior. We name them Aggressive (drive), Conservative (normal charge), Off (quick charge). The 2nd and 3rd pack have their own setting. The BMS only acts on it while starting up, so a BMS reset is needed to apply a change. See [Nissan LEAF](battery/nissan_leaf_e_nv200/#software-configuration).",
     "LEAFAUTOOFS": "Each pack learns what its current sensor reads while its contactor is open, and subtracts that from the measured current. Needs contactor control.",
     "INTERLOCKREQ": "On a ZE0 (2011-2012 24kWh) battery, checks that the original high voltage connectors and SDS are properly seated before starting. On AZE0 and ZE1 batteries both HV plugs would have to be seated. See [Nissan LEAF](battery/nissan_leaf_e_nv200/#software-configuration).",

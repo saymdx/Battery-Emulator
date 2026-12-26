@@ -22,6 +22,7 @@ enum ListCheck { ListRight = 0, ListWrong = 1, NotCreated = 2 };
 
 [[noreturn]] void check_inverter(InverterProtocolType type) {
   init_hal();
+  user_selected_battery_type = BatteryType::None;  // Some refuse an inverter on their CAN bus
   user_selected_inverter_protocol = type;
   inverter = nullptr;
   setup_inverter();

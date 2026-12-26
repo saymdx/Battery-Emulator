@@ -2,6 +2,7 @@
 
 #include <Arduino.h>  // Emul: set_millis64() to control the test clock
 
+#include "../Software/src/battery/BATTERIES.h"
 #include "../Software/src/datalayer/datalayer.h"
 #include "../Software/src/devboard/hal/hal.h"
 #include "../Software/src/devboard/safety/safety.h"
@@ -32,6 +33,7 @@ TEST(MillisWrapTest, InverterStartupGraceDoesNotRearmAfterWrap) {
   // Avoid tripping the low-heap check (CPU_free_heap defaults to 0)
   datalayer.system.info.CPU_free_heap = 200000;
   if (!inverter) {
+    user_selected_battery_type = BatteryType::None;  // Some refuse an inverter on their CAN bus
     user_selected_inverter_protocol = InverterProtocolType::SmaBydH;
     setup_inverter();
   }

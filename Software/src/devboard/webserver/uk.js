@@ -97,6 +97,8 @@ The same code on both boards|Однаковий код на обох плата�
 Battery board over radio|Плата біля батареї (радіо)
 Inverter board over radio|Плата біля інвертора (радіо)
 Only one of the two can be the other board: the battery on the board at the inverter, the inverter on the board at the battery.|Радіо вибирають лише в одному місці: на платі біля інвертора це батарея, на платі біля батареї це інвертор.
+This battery cannot share the CAN bus with an inverter. On this board it works only with the radio link: choose the inverter board over radio as the inverter.|Ця батарея не може ділити шину CAN з інвертором. На цій платі вона працює лише з радіозв’язком: інвертором виберіть «Плата біля інвертора (радіо)».
+This battery cannot share a CAN port with the inverter. Choose different ports for them.|Ця батарея не може ділити порт CAN з інвертором. Виберіть для них різні порти.
 The radio link needs a code of 8 to 32 letters or digits, the same on both boards.|Для радіозв’язку потрібен код із 8–32 латинських літер або цифр, однаковий на обох платах.
 Empty battery and restart|Розряджена батарея й автоповтор
 Wait for a charge with 0 A|Чекати зарядки з розрядом 0 А
