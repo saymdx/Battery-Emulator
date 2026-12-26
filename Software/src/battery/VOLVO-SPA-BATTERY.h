@@ -33,6 +33,7 @@ class VolvoSpaBattery : public CanBattery {
   bool UserRequestBECMecuReset = false;
 
   void readCellVoltages();
+  void received_SOH(uint16_t soh_pptt);
   // Parses a fully reassembled UDS ReadDTCInformation reply out of dtc_buffer into datalayer_battery->dtc.
   void parseDTCResponseVolvo();
   // DTC readout reassembly state. The reply shares the 0x635 response ID with the periodic
@@ -93,6 +94,9 @@ class VolvoSpaBattery : public CanBattery {
   uint16_t cell_voltages[108];  //working buffer, filled module by module while a cell voltage sweep is running
   uint16_t cell_voltages_complete[108] = {0};  //last fully completed sweep, the only one mapped to the datalayer
   bool startedUp = false;
+  static const uint8_t LOW_12V_WARNING_S = 15;
+  uint8_t low_12V_seconds = 0;
+  uint8_t low_SOH_replies = 0;
   uint8_t DTC_reset_counter = 0;
 
   uint16_t incoming_poll = 0;

@@ -61,8 +61,18 @@ void VolvoSpaBattery::
   }
 
   //Check safeties
+  // Closing the contactors pulls the 12V down for a few seconds, so only a lasting low voltage is worth a warning
   if (BECMsupplyVoltage < 11800) {  //11.8V,
-    set_event(EVENT_12V_LOW, (BECMsupplyVoltage / 100), battery_index);
+    if (low_12V_seconds < LOW_12V_WARNING_S) {
+      low_12V_seconds++;
+    } else {
+      set_event(EVENT_12V_LOW, (BECMsupplyVoltage / 100), battery_index);
+    }
+  } else {
+    low_12V_seconds = 0;
+    if (BECMsupplyVoltage >= 12000) {  //12.0V, the supply has recovered
+      clear_event(EVENT_12V_LOW, battery_index);
+    }
   }
   if (BECMsupplyVoltage < 11000) {  //11.0V,
     //If 12V voltage goes under this, latch battery OFF to prevent contactors from swinging between on/off
@@ -360,11 +370,15 @@ void VolvoSpaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
 
       switch (incoming_poll) {
         case PID_POLL_SOH:
-          datalayer.battery.status.soh_pptt = ((rx_frame.data.u8[6] << 8) | rx_frame.data.u8[7]);
+          received_SOH((rx_frame.data.u8[6] << 8) | rx_frame.data.u8[7]);
           break;
-        case PID_POLL_BECM_SUPPLY_VOLTAGE:
-          BECMsupplyVoltage = ((rx_frame.data.u8[4] << 8) | rx_frame.data.u8[5]);
+        case PID_POLL_BECM_SUPPLY_VOLTAGE: {
+          const uint16_t supply_mV = (rx_frame.data.u8[4] << 8) | rx_frame.data.u8[5];
+          if (supply_mV > 0) {  // A BECM that answers has a supply, 0 means not measured yet
+            BECMsupplyVoltage = supply_mV;
+          }
           break;
+        }
         case PID_POLL_HVIL:
           datalayer_extended.VolvoPolestar.HVILstatusBits = (rx_frame.data.u8[4]);
           break;
@@ -378,6 +392,21 @@ void VolvoSpaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
     default:
       break;
   }
+}
+
+/* A BECM that has just woken up can answer with a health that isn't known yet. 0 is never a reading, and one below
+   the 25 % that stops the battery is believed once it came three times in a row. */
+void VolvoSpaBattery::received_SOH(uint16_t soh_pptt) {
+  if (soh_pptt == 0) {
+    return;
+  }
+  if (soh_pptt >= 2500) {
+    low_SOH_replies = 0;
+  } else if (low_SOH_replies < 2) {
+    low_SOH_replies++;
+    return;
+  }
+  datalayer.battery.status.soh_pptt = soh_pptt;
 }
 
 void VolvoSpaBattery::readCellVoltages() {

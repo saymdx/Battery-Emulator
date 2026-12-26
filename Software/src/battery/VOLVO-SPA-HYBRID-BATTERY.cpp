@@ -223,7 +223,10 @@ void VolvoSpaHybridBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
       if ((rx_frame.data.u8[0] == 0x07) && (rx_frame.data.u8[1] == 0x62) && (rx_frame.data.u8[2] == 0x49) &&
           (rx_frame.data.u8[3] == 0x6D))  // SOH response frame
       {
-        datalayer.battery.status.soh_pptt = ((rx_frame.data.u8[6] << 8) | rx_frame.data.u8[7]);
+        const uint16_t soh_pptt = (rx_frame.data.u8[6] << 8) | rx_frame.data.u8[7];
+        if (soh_pptt > 0) {  // 0 isn't a reading, the BECM doesn't know it yet
+          datalayer.battery.status.soh_pptt = soh_pptt;
+        }
         transmit_can_frame(&VOLVO_BECMsupplyVoltage_Req);  //Send BECM supply voltage req
       } else if ((rx_frame.data.u8[0] == 0x05) && (rx_frame.data.u8[1] == 0x62) && (rx_frame.data.u8[2] == 0xF4) &&
                  (rx_frame.data.u8[3] == 0x42))  // BECM module voltage supply

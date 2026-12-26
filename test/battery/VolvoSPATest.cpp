@@ -5,6 +5,7 @@
 #include "../../Software/src/battery/VOLVO-SPA-BATTERY.h"
 #include "../../Software/src/battery/VOLVO-SPA-HYBRID-BATTERY.h"
 #include "../../Software/src/datalayer/datalayer.h"
+#include "../../Software/src/devboard/utils/events.h"
 
 #include "Arduino.h"
 
@@ -355,4 +356,65 @@ TEST_F(VolvoSPAInspectionModeTests, HybridInspectionModeOffersNoPower) {
   battery->update_values();
   EXPECT_EQ(datalayer.battery.status.max_charge_power_W, 0u);
   EXPECT_EQ(datalayer.battery.status.max_discharge_power_W, 0u);
+}
+
+// ---- Warnings at startup ----
+
+TEST(VolvoSPAStartupWarnings, AHealthThatIsNotKnownYetIsNotTaken) {
+  auto battery = new VolvoSpaBattery();
+  battery->setup();
+  datalayer.battery.status.soh_pptt = 9900;
+  const CAN_frame unknown = volvo_635_frame({0x07, 0x62, 0x49, 0x6D, 0, 0, 0, 0});
+  const CAN_frame low = volvo_635_frame({0x07, 0x62, 0x49, 0x6D, 0, 0, 0x07, 0xD0});   // 20.00 %
+  const CAN_frame good = volvo_635_frame({0x07, 0x62, 0x49, 0x6D, 0, 0, 0x24, 0x54});  // 93.00 %
+
+  for (int i = 0; i < 5; i++) {
+    battery->handle_incoming_can_frame(unknown);
+  }
+  EXPECT_EQ(datalayer.battery.status.soh_pptt, 9900);
+
+  battery->handle_incoming_can_frame(low);
+  battery->handle_incoming_can_frame(low);
+  EXPECT_EQ(datalayer.battery.status.soh_pptt, 9900);
+  battery->handle_incoming_can_frame(good);
+  EXPECT_EQ(datalayer.battery.status.soh_pptt, 9300);
+
+  // A pack that really is worn out is still found
+  for (int i = 0; i < 3; i++) {
+    battery->handle_incoming_can_frame(low);
+  }
+  EXPECT_EQ(datalayer.battery.status.soh_pptt, 2000);
+}
+
+TEST(VolvoSPAStartupWarnings, OnlyALasting12VDropWarnsAndTheWarningGoesAway) {
+  auto battery = new VolvoSpaBattery();
+  battery->setup();
+  const auto supply = [&](uint16_t mV, int seconds) {
+    battery->handle_incoming_can_frame(
+        volvo_635_frame({0x05, 0x62, 0xF4, 0x42, (uint8_t)(mV >> 8), (uint8_t)(mV & 0xFF), 0, 0}));
+    for (int i = 0; i < seconds; i++) {
+      battery->update_values();
+    }
+  };
+  const auto state = [] {
+    return get_event_pointer(EVENT_12V_LOW)->state;
+  };
+
+  supply(11500, 15);
+  supply(0, 0);  // Not measured
+  EXPECT_NE(state(), EVENT_STATE_ACTIVE);
+  supply(12900, 1);
+  supply(11500, 15);
+  EXPECT_NE(state(), EVENT_STATE_ACTIVE);
+  supply(11500, 1);
+  EXPECT_EQ(state(), EVENT_STATE_ACTIVE);
+  supply(11900, 5);
+  EXPECT_EQ(state(), EVENT_STATE_ACTIVE);
+  supply(12000, 1);
+  EXPECT_EQ(state(), EVENT_STATE_INACTIVE);
+
+  supply(0, 1);
+  EXPECT_NE(get_event_pointer(EVENT_BATTERY_CHG_DISCHG_STOP_REQ)->state, EVENT_STATE_ACTIVE);
+  supply(10900, 1);  // This one still stops at once
+  EXPECT_EQ(get_event_pointer(EVENT_BATTERY_CHG_DISCHG_STOP_REQ)->state, EVENT_STATE_ACTIVE);
 }
