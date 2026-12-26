@@ -94,7 +94,10 @@ class VolvoSpaBattery : public CanBattery {
   uint16_t cell_voltages[108];  //working buffer, filled module by module while a cell voltage sweep is running
   uint16_t cell_voltages_complete[108] = {0};  //last fully completed sweep, the only one mapped to the datalayer
   bool startedUp = false;
+  static const uint8_t STARTUP_IGNORE_S = 60;  //No SOH and 12V warnings this long after the first reply
   static const uint8_t LOW_12V_WARNING_S = 15;
+  bool BECM_answered = false;
+  uint8_t startup_seconds = 0;
   uint8_t low_12V_seconds = 0;
   uint8_t low_SOH_replies = 0;
   uint8_t DTC_reset_counter = 0;

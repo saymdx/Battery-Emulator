@@ -61,9 +61,14 @@ void VolvoSpaBattery::
   }
 
   //Check safeties
+  if (BECM_answered && startup_seconds < STARTUP_IGNORE_S) {
+    startup_seconds++;
+  }
   // Closing the contactors pulls the 12V down for a few seconds, so only a lasting low voltage is worth a warning
   if (BECMsupplyVoltage < 11800) {  //11.8V,
-    if (low_12V_seconds < LOW_12V_WARNING_S) {
+    if (startup_seconds < STARTUP_IGNORE_S) {
+      low_12V_seconds = 0;
+    } else if (low_12V_seconds < LOW_12V_WARNING_S) {
       low_12V_seconds++;
     } else {
       set_event(EVENT_12V_LOW, (BECMsupplyVoltage / 100), battery_index);
@@ -259,6 +264,7 @@ void VolvoSpaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
       }
       break;
     case 0x635:  // Diag request response
+      BECM_answered = true;
 
       if (cell_voltage_read_in_progress) {
         if ((rx_frame.data.u8[0] == 0x10) && (rx_frame.data.u8[1] == 0x0B) && (rx_frame.data.u8[2] == 0x62) &&
@@ -395,13 +401,15 @@ void VolvoSpaBattery::handle_incoming_can_frame(CAN_frame rx_frame) {
 }
 
 /* A BECM that has just woken up can answer with a health that isn't known yet. 0 is never a reading, and one below
-   the 25 % that stops the battery is believed once it came three times in a row. */
+   the 25 % that stops the battery is believed after the startup, once it came three times in a row. */
 void VolvoSpaBattery::received_SOH(uint16_t soh_pptt) {
   if (soh_pptt == 0) {
     return;
   }
   if (soh_pptt >= 2500) {
     low_SOH_replies = 0;
+  } else if (startup_seconds < STARTUP_IGNORE_S) {
+    return;
   } else if (low_SOH_replies < 2) {
     low_SOH_replies++;
     return;

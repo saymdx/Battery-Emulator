@@ -373,6 +373,14 @@ TEST(VolvoSPAStartupWarnings, AHealthThatIsNotKnownYetIsNotTaken) {
   }
   EXPECT_EQ(datalayer.battery.status.soh_pptt, 9900);
 
+  // Not in the first minute, however often it comes
+  for (int i = 0; i < 59; i++) {
+    battery->update_values();
+    battery->handle_incoming_can_frame(low);
+  }
+  EXPECT_EQ(datalayer.battery.status.soh_pptt, 9900);
+  battery->update_values();
+
   battery->handle_incoming_can_frame(low);
   battery->handle_incoming_can_frame(low);
   EXPECT_EQ(datalayer.battery.status.soh_pptt, 9900);
@@ -400,6 +408,7 @@ TEST(VolvoSPAStartupWarnings, OnlyALasting12VDropWarnsAndTheWarningGoesAway) {
     return get_event_pointer(EVENT_12V_LOW)->state;
   };
 
+  supply(11500, 59);  // The first minute doesn't count
   supply(11500, 15);
   supply(0, 0);  // Not measured
   EXPECT_NE(state(), EVENT_STATE_ACTIVE);
