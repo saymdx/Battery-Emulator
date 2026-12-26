@@ -1,9 +1,9 @@
 #include "JK-BALANCERS.h"
+#include <algorithm>
 #ifndef SMALL_FLASH_DEVICE
 #include <Preferences.h>
 #include <stdio.h>
 #include <string.h>
-#include <algorithm>
 
 JkBalancers jk_balancers;
 
