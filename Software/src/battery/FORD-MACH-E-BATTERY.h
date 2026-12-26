@@ -15,6 +15,7 @@ class FordMachEBattery : public CanBattery {
 
   bool supports_reset_DTC() { return true; }
   void reset_DTC() { UserRequestDTCreset = true; }
+  void prepare_restart() override { UserRequestDTCreset = true; }  // Codes of the last opening may block closing
   bool supports_read_DTC() { return true; }
   void read_DTC() { UserRequestDTCreadout = true; }
 

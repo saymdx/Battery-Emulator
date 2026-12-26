@@ -1362,6 +1362,14 @@ String raw_settings_processor(const String& var, BatteryEmulatorSettingsStore& s
     return settings.getBool("DEYEBYD") ? "checked" : "";
   }
 
+  if (var == "WAITCHARGE" || var == "AUTORESTART" || var == "CUTBMS") {
+    return settings.getBool(var.c_str()) ? "checked" : "";
+  }
+
+  if (var == "WAITSOC") {
+    return String(settings.getUInt("WAITSOC", 5));
+  }
+
   if (var == "DISCHVSTOP") {
     return settings.getBool("DISCHVSTOP") ? "checked" : "";
   }

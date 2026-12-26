@@ -1,5 +1,6 @@
 #include "safety.h"
 #include "../../battery/BATTERIES.h"
+#include "auto_restart.h"
 #ifndef SMALL_FLASH_DEVICE  // Chargers are left out of the small flash devices
 #include "../../charger/CHARGERS.h"
 #endif  // SMALL_FLASH_DEVICE
@@ -302,29 +303,53 @@ static bool event_active(EVENTS_ENUM_TYPE event) {
    - it charges for a minute. Also when the 0 A is there because of a too high voltage. Not when the
      battery is merely full: a trickle then is no danger, and a critical cell voltage opens anyway.
    - it discharges for a minute with the battery nearly empty. Before that it may, an inverter in
-     standby lives on the battery.
+     standby lives on the battery. While the battery waits for a charge, only with more than that.
    - it charges or discharges for a minute with more than an inverter in standby takes while the
      battery is too cold or too hot for it, or charges a cold one with more than it was allowed.
    Latched: open contactors stop the current, so they would close again at once. */
-static void check_zero_current_respected() {
-  static uint8_t charge_seconds = 0;
-  static uint8_t discharge_seconds = 0;
-
+static bool zero_current_needed() {
   // An inverter set to run offgrid may never talk, it is not limited then
   const bool inverter_missing = !user_selected_inverter_offgrid && (event_active(EVENT_CAN_INVERTER_MISSING) ||
                                                                     event_active(EVENT_MODBUS_INVERTER_MISSING));
-  const bool stop = inverter_missing || event_active(EVENT_SOH_LOW);
-  if (stop) {
-    datalayer.battery.status.max_charge_power_W = 0;
-    datalayer.battery.status.max_discharge_power_W = 0;
-  }
+  return inverter_missing || event_active(EVENT_SOH_LOW);
+}
 
+static bool any_overvoltage() {
   bool overvoltage = false;
   for (int i = 0; i < 3; i++) {
     overvoltage = overvoltage || event_active((EVENTS_ENUM_TYPE)(EVENT_BATTERY_OVERVOLTAGE + i)) ||
                   event_active((EVENTS_ENUM_TYPE)(EVENT_CELL_OVER_VOLTAGE + i));
   }
+  return overvoltage;
+}
 
+bool zero_charge_needed() {
+  bool needed = zero_current_needed() || any_overvoltage();
+  for (const TemperatureLimit& limit : temperature_limits) {
+    needed = needed || limit.charge == 0;
+  }
+  return needed;
+}
+
+bool zero_discharge_needed() {
+  bool needed = false;
+  for (const TemperatureLimit& limit : temperature_limits) {
+    needed = needed || limit.discharge == 0;
+  }
+  return needed;
+}
+
+static void check_zero_current_respected() {
+  static uint8_t charge_seconds = 0;
+  static uint8_t discharge_seconds = 0;
+
+  const bool stop = zero_current_needed();
+  if (stop) {
+    datalayer.battery.status.max_charge_power_W = 0;
+    datalayer.battery.status.max_discharge_power_W = 0;
+  }
+
+  const bool overvoltage = any_overvoltage();
   const int16_t current_dA = datalayer.aggregate.current_dA;  // Positive = charging
   bool no_charge = false;
   bool no_discharge = false;
@@ -351,11 +376,13 @@ static void check_zero_current_respected() {
     charge_seconds = 0;
   }
 
-  // An empty JK balancer battery opens by itself, and closes again to be charged
-  const bool empty = datalayer.battery.status.max_discharge_power_W == 0 &&
+  /* An empty JK balancer battery opens by itself, and closes again to be charged. One that waits for a charge
+     feeds an inverter in standby for as long as it can, see update_wait_for_charge(). */
+  const bool empty = !user_selected_wait_for_charge && datalayer.battery.status.max_discharge_power_W == 0 &&
                      datalayer.aggregate.real_soc < EMPTY_BATTERY_SOC_PPTT &&
                      user_selected_battery_type != BatteryType::JkBalancers;
-  if ((empty && current_dA < -ZERO_CURRENT_TOLERANCE_DA) || (no_discharge && current_dA < -STANDBY_CURRENT_DA)) {
+  if ((empty && current_dA < -ZERO_CURRENT_TOLERANCE_DA) ||
+      ((no_discharge || wait_for_charge_active()) && current_dA < -STANDBY_CURRENT_DA)) {
     if (++discharge_seconds > ZERO_CURRENT_IGNORED_SECONDS) {
       discharge_seconds = ZERO_CURRENT_IGNORED_SECONDS;
       set_event_latched(EVENT_ZERO_DISCHARGE_IGNORED, current_dA);
@@ -793,7 +820,9 @@ void update_machineryprotection(uint32_t currentMillis) {
 
   if (battery) {
     check_cell_deviation_critical();
+    update_wait_for_charge();
     check_zero_current_respected();
+    auto_restart_tick();
   }
 
   //Safeties verified, Zero charge/discharge ampere values incase any safety wrote the W to 0

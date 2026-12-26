@@ -3,6 +3,7 @@
 #include "../../datalayer/battery_aggregate.h"
 #include "../../devboard/hal/hal.h"
 #include "../../devboard/hal/pin_levels.h"
+#include "../../devboard/safety/auto_restart.h"
 #include "../../devboard/safety/safety.h"
 #include "../../devboard/utils/led_handler.h"
 #include "../../inverter/INVERTERS.h"
@@ -96,7 +97,8 @@ void set(uint8_t pin, bool direction, uint32_t pwm_freq = 0xFFFF) {
 }
 
 bool bms_power_is_active() {
-  return periodic_bms_reset || remote_bms_reset || esp32hal->always_enable_bms_power();
+  return periodic_bms_reset || remote_bms_reset || (user_selected_auto_restart && user_selected_cut_bms_supply) ||
+         esp32hal->always_enable_bms_power();
 }
 
 // Initialization functions
@@ -642,7 +644,34 @@ static void bms_reset_can_keepalive_tick() {
   bms_reset_refresh_can_alive();
 }
 
+static bool bms_power_held_off = false;
+
+void hold_bms_power_off(bool hold) {
+  if (hold == bms_power_held_off || !bms_power_is_active() || esp32hal->BMS_POWER() == GPIO_NUM_NC) {
+    return;
+  }
+  bms_power_held_off = hold;
+  logging.printf("BMS power: %s\n", hold ? "off until the battery can be charged" : "on");
+  if (hold) {
+    bms_power_off();
+  } else {
+    bms_power_on();
+    lastPowerRemovalTime = millis();  // As good as a periodic reset
+  }
+}
+
+void contactors_clear_fault() {
+  timeSpentInFaultedMode = 0;
+  if (contactorStatus == SHUTDOWN_REQUESTED) {
+    contactorStatus = DISCONNECTED;
+  }
+  clear_event(EVENT_ERROR_OPEN_CONTACTOR);
+}
+
 void handle_BMSpower() {
+  if (bms_power_held_off) {
+    return;
+  }
   //Skip running the BMS reset state machine if equipment stop is active, as we don't want to powercycle the BMS during that time
   if (datalayer.system.info.equipment_stop_active) {
     return;
@@ -746,7 +775,7 @@ void handle_BMSpower() {
 }
 
 void start_bms_reset() {
-  if (periodic_bms_reset || remote_bms_reset) {
+  if ((periodic_bms_reset || remote_bms_reset) && !bms_power_held_off) {
     if (datalayer.system.status.bms_reset_status == BMS_RESET_IDLE) {
       // Record when we started the BMS reset process
       lastPowerRemovalTime = millis();

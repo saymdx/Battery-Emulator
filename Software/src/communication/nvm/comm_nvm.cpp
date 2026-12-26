@@ -15,6 +15,7 @@
 #include "../../battery/JK-BALANCER-BATTERY.h"
 #include "../../devboard/network/hostname.h"
 #include "../../devboard/network/ntp.h"
+#include "../../devboard/safety/auto_restart.h"
 #include "../../devboard/safety/safety.h"
 #include "../../devboard/utils/logging.h"
 #include "../../devboard/webserver/webserver.h"
@@ -168,6 +169,11 @@ void init_stored_settings() {
   user_selected_inverter_deye_workaround = settings.getBool("DEYEBYD", false);
   user_selected_inverter_discharge_stop = settings.getBool("DISCHVSTOP", false);
   user_selected_inverter_offgrid = settings.getBool("INVOFFGRID", false);
+  user_selected_wait_for_charge = settings.getBool("WAITCHARGE", false);
+  const uint32_t wait_soc = settings.getUInt("WAITSOC", 5);
+  user_selected_wait_soc = wait_soc < 2 ? 2 : (wait_soc > 50 ? 50 : wait_soc);
+  user_selected_auto_restart = settings.getBool("AUTORESTART", false);
+  user_selected_cut_bms_supply = settings.getBool("CUTBMS", false);
   user_selected_inverter_long_CAN_timeout = settings.getBool("SLOWCANINV", false);
   user_selected_LEAF_interlock_mandatory = settings.getBool("INTERLOCKREQ", false);
   // Balancing strategy of each LEAF pack, stored as the two CHG_STA_RQ bits themselves. 11b is the

@@ -60,6 +60,7 @@ String unavailable_settings_css() {
     hide_field(css, "PERBMSRESET");
     hide_block(css, "if-perbmsreset");
     hide_field(css, "REMBMSRESET");
+    hide_field(css, "CUTBMS");
   }
   if (!cfg.has_precharge_control()) {
     hide_field(css, "EXTPRECHARGE");

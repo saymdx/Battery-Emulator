@@ -198,10 +198,20 @@ class Battery {
      [["JK-01",16,1,21.5],...] with the name, number of cells, whether it is heard now, and the temperature or null.
      In the order of the cells. Empty: one group, nothing to show. */
   virtual String cell_groups_json() { return String(); }
+#endif  // SMALL_FLASH_DEVICE
 
   /* What the user should do for this battery, for the main page. Empty: nothing. */
   virtual String advice() { return String(); }
-#endif  // SMALL_FLASH_DEVICE
+
+  // For the auto restart, see auto_restart.h. False while the battery reports its own contactors closed
+  virtual bool contactors_reported_open() { return true; }
+  // The 12 V its BMS measures, 0 if it doesn't tell, and what it takes to close the contactors
+  virtual uint16_t supply_voltage_mV() { return 0; }
+  virtual uint16_t supply_to_close_mV() { return 11800; }
+  // Whether EVENT_BATTERY_CHG_DISCHG_STOP_REQ is only ever raised for a too low supply
+  virtual bool own_supply_latch() { return false; }
+  // Just before the contactors close again after a fault that is over
+  virtual void prepare_restart() {}
 
   // False for an integration that does not read the temperature: 0 °C is then no reading
   virtual bool reports_temperature() { return true; }

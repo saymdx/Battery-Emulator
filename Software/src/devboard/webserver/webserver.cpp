@@ -19,6 +19,7 @@
 #include "../../datalayer/battery_aggregate.h"
 #include "../../datalayer/datalayer.h"
 #include "../../datalayer/datalayer_extended.h"
+#include "../../devboard/safety/auto_restart.h"
 #include "../../devboard/safety/safety.h"
 #include "../../inverter/INVERTERS.h"
 #include "../../lib/bblanchon-ArduinoJson/ArduinoJson.h"
@@ -770,6 +771,9 @@ void init_webserver() {
       setBatteryPause(false, false, EquipmentStop::RESUME);
     }
   });
+
+  // The button on the main page to close the contactors without waiting
+  update_string("/autoRestart", [](String) { request_auto_restart(); });
 
   // The circles on the main page
   update_string(

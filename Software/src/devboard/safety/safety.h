@@ -53,4 +53,8 @@ void update_pause_state();
 std::string get_emulator_pause_status();
 //battery pause status end
 
+// Whether something is wrong that allows no charge, or no discharge, and opens the contactors when it is ignored
+bool zero_charge_needed();
+bool zero_discharge_needed();
+
 #endif

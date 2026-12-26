@@ -20,6 +20,7 @@
 #include "../hal/hal.h"
 #include "../network/hostname.h"
 #include "../network/network_status.h"
+#include "../safety/auto_restart.h"
 #include "../safety/safety.h"
 #include "../utils/energy_forecast.h"
 #include "../utils/events.h"
@@ -452,14 +453,14 @@ static void render_battery_card(CheckedHtml& content, const BatteryCardView& v, 
   }
   if (pack_number == 1) {
     append_bms_status(content);
-#ifndef SMALL_FLASH_DEVICE
-    if (battery) {
-      const String advice = battery->advice();
-      if (advice.length() > 0) {
+    const String advice = battery ? battery->advice() : String();
+    if (advice.length() > 0) {
+      if (user_selected_battery_type == BatteryType::JkBalancers) {
         content += "<a class=adv href='/jk'>" + advice + "</a>";
+      } else {
+        content += "<span class=adv>" + advice + "</span>";
       }
     }
-#endif  // SMALL_FLASH_DEVICE
   }
   content += "<p>";
   content += battery_activity(v.current_dA);
@@ -719,6 +720,56 @@ static void append_info_card(CheckedHtml& content) {
   content += "</div>";
 }
 
+/* Only while the contactors wait to close again, or the battery for a charge. Another fault has its own place on the
+   page, and the button would do nothing then. */
+static void append_auto_restart(CheckedHtml& content) {
+  const AutoRestart& restart = auto_restart();
+  const RestartState state = restart.state();
+  const bool open = state == RestartState::Waiting || state == RestartState::Starting || state == RestartState::Stopped;
+  if (!open && !wait_for_charge_active()) {
+    return;
+  }
+  content += "<div class='k ar'>";
+  if (!open) {
+    content += "<h2>Чекаю зарядки</h2><span>Розряд 0 А. Інвертор може брати до 1 А для себе.</span></div>";
+    return;
+  }
+  static const char* const REASON[] = {"", "Інвертор заряджав попри 0 А", "Інвертор розряджав попри 0 А",
+                                       "Батарея розряджена", "Замало 12 В для контакторів"};
+  static const char* const WAITS[] = {"Замикаю",
+                                      "",
+                                      "Чекаю сигнал інвертора",
+                                      "Чекаю, доки показники стануть нормальні",
+                                      "Чекаю дані батареї",
+                                      "Чекаю 12 В",
+                                      "Автоматичні спроби закінчились"};
+  content += "<h2>Контактори розімкнені</h2><span>";
+  content += REASON[(int)restart.reason()];
+  if (AutoRestart::limited(restart.reason()) && state != RestartState::Stopped) {
+    content += ". Спроба " + String((int)restart.attempt()) + " з " + String((int)AutoRestart::MAX_ATTEMPTS);
+  }
+  content += "</span><b>";
+  const bool other_fault = restart.waits_for() == RestartWait::Person && state != RestartState::Stopped;
+  if (other_fault) {
+    content += "Спершу усуньте іншу аварію, вона на сторінці «Події»";
+  } else if (restart.waits_for() == RestartWait::Time) {
+    char text[64];
+    snprintf(text, sizeof(text), "Наступна спроба через %02u:%02u", restart.seconds_left() / 60,
+             restart.seconds_left() % 60);
+    content += text;
+  } else {
+    content += WAITS[(int)restart.waits_for()];
+  }
+  content += "</b>";
+  if (auto_restart_cuts_supply()) {
+    content += "<span>Живлення BMS вимкнено, щоб берегти 12 В</span>";
+  }
+  if (!other_fault && state != RestartState::Starting) {
+    content += "<button onclick='restartNow()'>Запустити зараз</button>";
+  }
+  content += "</div>";
+}
+
 static bool render_live(CheckedHtml& content) {
   if (!content.reserve(LIVE_RESERVE_BYTES)) {
     return false;
@@ -748,6 +799,7 @@ static bool render_live(CheckedHtml& content) {
 #endif  // HW_UNIFIED_S3
 
   if (battery) {
+    append_auto_restart(content);
     BatteryCardView view;
     content += datalayer.system.info.configured_batteries > 1 ? "<div class='bats two'>" : "<div class=bats>";
     fill_card_view_aggregate(view);
@@ -799,7 +851,7 @@ static bool render_live(CheckedHtml& content) {
    it lies on its side. */
 static const char main_page_head[] =
     INDEX_HTML_NAV_LINK R"html(<style>body{max-width:940px;padding:8px 12px 12px;box-sizing:border-box}
-#pg{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'sup' 'note' 'top' 'act' 'bat' 'st' 'nav' 'inf' 'ab'}
+#pg{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'sup' 'note' 'top' 'act' 'ar' 'bat' 'st' 'nav' 'inf' 'ab'}
 #live{display:contents}#live>*{transition:opacity .2s;-webkit-tap-highlight-color:transparent}#live.dim>*{opacity:.5}
 #pg span{color:var(--k7);font-size:14px;line-height:17px}#pg i{font-style:normal}#pg .adv{display:block;color:var(--k11);font-size:15px;line-height:20px;padding:8px 0}#pg .bad,#pg .bad b,#pg .bad span{color:var(--k19)}
 .sup{grid-area:sup;min-height:44px;margin-bottom:6px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-size:19px}
@@ -811,7 +863,7 @@ static const char main_page_head[] =
 .n{display:flex;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--k6);margin-top:4px}
 #pg .n span{font-size:16px;line-height:20px;font-weight:700;color:#fff;overflow-wrap:anywhere}#pg .n span+span{white-space:nowrap}
 .act{grid-area:act;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}#pg .act button,#pg .nav button{padding:5px 3px;font-size:13px;line-height:16px;border-radius:12px;min-width:0}
-.bats{grid-area:bat;min-width:0}.st{grid-area:st;display:flex;flex-direction:column;min-width:0}
+.ar{grid-area:ar}.bats{grid-area:bat;min-width:0}.st{grid-area:st;display:flex;flex-direction:column;min-width:0}
 .bat{background:var(--k2);padding:14px 18px}#pg .w{background:#5C4300;border-color:var(--k20)}#pg .e{background:var(--k18);border-color:var(--k19)}#pg .u{background:#2B35AF}
 .s{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
 .h{display:flex;justify-content:space-between;align-items:baseline}.h b{font-size:26px;line-height:30px}
@@ -838,7 +890,7 @@ static const char main_page_head[] =
 .th{display:flex}.th button{width:44px;padding:0;background:none!important;display:grid;place-items:center}.th i{width:24px;height:24px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(255,255,255,.35)}.th [aria-pressed=true] i{border:3px solid #fff}
 .a{border-top:1px solid var(--k6);padding-top:9px;display:flex;flex-direction:column;gap:6px;min-width:0}.a:empty{display:none}.fh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fh b{font-size:21px;line-height:26px;white-space:nowrap}.a svg{display:block;width:100%}.a text{font-size:11px;fill:var(--k7)}.a .z{font-size:13px;font-weight:700;fill:#fff}
 @media(min-width:700px) and (orientation:landscape){
-#pg{grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto auto auto;column-gap:8px;grid-template-areas:'note note' 'sup bat' 'top bat' 'act bat' 'st bat' 'ps ps' 'nav nav' 'inf inf' 'ab ab'}
+#pg{grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto auto auto;column-gap:8px;grid-template-areas:'note note' 'ar ar' 'sup bat' 'top bat' 'act bat' 'st bat' 'ps ps' 'nav nav' 'inf inf' 'ab ab'}
 .k{border-radius:22px;padding:10px 16px;margin-bottom:8px;gap:5px}.sup{min-height:30px;margin-bottom:6px;font-size:17px}#pg .sup span{font-size:14px}
 .top h1{font-size:28px;line-height:32px;margin:0}.n{padding-top:5px;margin-top:2px}#pg .n span{font-size:14px;line-height:18px}
 .act{gap:6px;margin-bottom:8px}#pg .y .r span,.y .r b{font-size:14px;line-height:18px}
@@ -903,6 +955,7 @@ function g(i){return document.getElementById(i)}
 function send(u,f){var x=new XMLHttpRequest();x.onload=function(){if(f)f();tick()};x.open('GET',u,true);x.send()}
 function PauseBattery(p){send('/pause?value='+p)}
 function estop(s){send('/equipmentStop?value='+s)}
+function restartNow(){if(confirm('Замкнути контактори зараз?'))send('/autoRestart?value=1')}
 function askReboot(){if(confirm('Точно перезавантажити плату? Якщо плата керує контакторами, під час перезавантаження вони розімкнуться!'))send('/reboot',function(){R=1})}
 var L=g('live'),N=g('note'),T,B,F=0,R=0,Q=0,M=0,X=0,O=0,U=0,A={};
 function z(n){return(n<10?'0':'')+n}

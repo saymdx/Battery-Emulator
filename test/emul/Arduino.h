@@ -43,11 +43,13 @@ inline void randomSeed(unsigned long seed) {
   (void)seed;
 }
 
-inline uint16_t word(uint8_t highByte, uint8_t lowByte) {
+// A macro, as on the board, so that a function of that name is found to be broken here as well
+#define word(...) makeWord(__VA_ARGS__)
+inline uint16_t makeWord(uint8_t highByte, uint8_t lowByte) {
   return (static_cast<uint16_t>(highByte) << 8) | lowByte;
 }
 
-inline uint16_t word(uint16_t w) {
+inline uint16_t makeWord(uint16_t w) {
   return w;
 }
 

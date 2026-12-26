@@ -288,6 +288,16 @@
       display: contents;
     }
 
+    form .if-waitcharge { display: none; }
+    form[data-waitcharge="true"] .if-waitcharge {
+      display: contents;
+    }
+
+    form .if-autorestart { display: none; }
+    form[data-autorestart="true"] .if-autorestart {
+      display: contents;
+    }
+
     form .if-perbmsreset { display: none; }
     form[data-perbmsreset="true"] .if-perbmsreset {
       display: contents;
@@ -740,6 +750,27 @@
         </div>
 
 )rawliteral" JK_CARDS_HTML TEMPERATURE_CARD_HTML R"rawliteral(
+        <div class="settings-card needs-hw">
+        <h3>Empty battery and restart</h3>
+        <div style='display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; align-items: center;'>
+        <label>Wait for a charge with 0 A: </label>
+        <input type='checkbox' name='WAITCHARGE' value='on' %WAITCHARGE% />
+
+        <div class="if-waitcharge">
+        <label>From this real SOC, &#37;: </label>
+        <input type='number' name='WAITSOC' value="%WAITSOC%" min="2" max="50" step="1" />
+        </div>
+
+        <label>Close the contactors again automatically: </label>
+        <input type='checkbox' name='AUTORESTART' value='on' %AUTORESTART% />
+
+        <div class="if-autorestart">
+        <label>Cut the BMS supply while waiting: </label>
+        <input type='checkbox' name='CUTBMS' value='on' %CUTBMS% />
+        </div>
+        </div>
+        </div>
+
         <div class="settings-card needs-hw">
       <h3>Inverter config</h3>
       <div class='sg'>

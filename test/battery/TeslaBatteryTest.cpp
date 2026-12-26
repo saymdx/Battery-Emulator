@@ -627,6 +627,16 @@ TEST_F(TeslaBatteryTest, SocChangeAlertIsLatchedAndCacChangeIsOnlyAnAlert) {
   EXPECT_EQ(EventState(EVENT_BATTERY_SOC_RECALIBRATION), EVENT_STATE_ACTIVE_LATCHED);
 }
 
+TEST_F(TeslaBatteryTest, NoCurrentBeforeTheFirstCellVoltages) {
+  datalayer.battery.status.override_charge_power_W = 4000;
+  pack_->update_values();
+  EXPECT_EQ(datalayer.battery.status.max_charge_power_W, 0u);
+  EXPECT_EQ(datalayer.battery.status.max_discharge_power_W, 0u);
+  pack_->handle_incoming_can_frame(CellMinMax(1900, 1890));
+  pack_->update_values();
+  EXPECT_EQ(datalayer.battery.status.max_charge_power_W, 4000u);
+}
+
 // A balancing request is the pass that may step outside the chemistry
 // window. SOC becomes 99%, the max voltage limits and the charge power come
 // from the balancing settings, and the minimum limits stay. Clearing the
@@ -637,6 +647,7 @@ TEST_F(TeslaBatteryTest, SocChangeAlertIsLatchedAndCacChangeIsOnlyAnAlert) {
 // 460 V window, and the user charge power in place.
 TEST_F(TeslaBatteryTest, BalancingRequestReplacesTheSafetyWindow) {
   pack_->handle_incoming_can_frame(SocUi(123));
+  pack_->handle_incoming_can_frame(CellMinMax(1900, 1890));
   datalayer.battery.status.override_charge_power_W = 4000;
   datalayer.battery_settings.balancing_max_pack_voltage_dV = 4100;
   datalayer.battery_settings.balancing_max_cell_voltage_mV = 4300;

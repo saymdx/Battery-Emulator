@@ -79,6 +79,13 @@ void handle_contactors_battery2();
  */
 void handle_contactors_battery3();
 
+// Keeps the BMS without supply while an empty battery waits, see auto_restart.h. The caller sees to it that the
+// contactors are open.
+void hold_bms_power_off(bool hold);
+
+// After a fault that is over: lets the contactors, which it had latched open, close again
+void contactors_clear_fault();
+
 // True when init_contactors() drives BMS_POWER (i.e. the pin is actively controlled).
 bool bms_power_is_active();
 

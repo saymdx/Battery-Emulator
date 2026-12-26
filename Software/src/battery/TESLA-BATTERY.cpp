@@ -517,6 +517,11 @@ void TeslaBattery::
   //The inverter setting will ramp down this value based on SOC%
   datalayer_battery->status.max_charge_power_W = datalayer_battery->status.override_charge_power_W;
 
+  if (!cellvoltagesRead) {  // The contactors may close before the cells are known to be fine, a current may not flow
+    datalayer_battery->status.max_discharge_power_W = 0;
+    datalayer_battery->status.max_charge_power_W = 0;
+  }
+
   // TODO(tesla): this is 0.0 degC until the first 0x332 frame arrives (temperature_seen), better show N/A if possible
   datalayer_battery->status.temperature_min_dC = battery_min_temp;
 

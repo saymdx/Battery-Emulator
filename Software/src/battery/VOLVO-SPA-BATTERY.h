@@ -16,6 +16,13 @@ class VolvoSpaBattery : public CanBattery {
 
   bool supports_reset_DTC() { return true; }
   void reset_DTC() { UserRequestDTCreset = true; }
+  uint16_t supply_voltage_mV() override { return BECM_answered ? BECMsupplyVoltage : 0; }
+  uint16_t supply_to_close_mV() override { return 12000; }
+  bool own_supply_latch() override { return true; }
+  void prepare_restart() override {  // Erases the fault codes twice and then closes, as after a start
+    startedUp = false;
+    DTC_reset_counter = 0;
+  }
 
   bool supports_read_DTC() { return true; }
   void read_DTC() { UserRequestDTCreadout = true; }

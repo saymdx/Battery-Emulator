@@ -51,6 +51,9 @@ class TeslaBattery : public CanBattery {
   virtual void update_values();
   virtual void transmit_can(unsigned long currentMillis);
 
+  // 0 "SNA" 1 "OPEN" 2 "OPENING" 3 "CLOSING" 4 "CLOSED" 5 "WELDED" 6 "BLOCKED"
+  bool contactors_reported_open() override { return battery_contactor < 2 || battery_contactor == 6; }
+  uint16_t supply_voltage_mV() override { return HVP_battery12V * 100; }
   bool supports_clear_isolation() { return true; }
   bool supports_insulation_resistance() { return true; }
   void clear_isolation() { user_requests_isolation_clear = true; }

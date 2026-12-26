@@ -87,6 +87,12 @@ void FordMachEBattery::update_values() {
     datalayer.battery.status.max_charge_power_W = (charge_current_allowed * datalayer.battery.status.voltage_dV) / 100;
   }
 
+  if (datalayer.battery.status.cell_voltages_mV[0] == 0) {
+    // The contactors may close before the cells are known to be fine, a current may not flow
+    datalayer.battery.status.max_discharge_power_W = 0;
+    datalayer.battery.status.max_charge_power_W = 0;
+  }
+
   maximum_cellvoltage_mV = datalayer.battery.status.cell_voltages_mV[0];
   minimum_cellvoltage_mV = datalayer.battery.status.cell_voltages_mV[0];
 

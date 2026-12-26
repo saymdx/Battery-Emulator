@@ -896,7 +896,7 @@ void JkBalancerBattery::receive_can_frame(CAN_frame* frame) {
   }
   const uint8_t* d = frame->data.u8;
   const int index = frame->ID - 1;
-  auto word = [d](int at) {
+  auto word_at = [d](int at) {  // Not "word", that is a macro of Arduino
     return (uint16_t)(d[at] << 8 | d[at + 1]);
   };
   static uint32_t collected[JK_BALANCERS] = {};
@@ -905,18 +905,18 @@ void JkBalancerBattery::receive_can_frame(CAN_frame* frame) {
   JkReading& r = jk_balancers.readings[index];
   switch (d[0]) {
     case 1: {
-      const int16_t temperature_C = (int16_t)word(1);
+      const int16_t temperature_C = (int16_t)word_at(1);
       r.has_temperature = temperature_C > -50 && temperature_C < 150;
       r.temperature_dC = r.has_temperature ? temperature_C * 10 : 0;
       cells_seen[index] = d[7];
       break;
     }
     case 2:
-      r.balance_mA = (int16_t)word(6);
+      r.balance_mA = (int16_t)word_at(6);
       break;
     case 3:
       r.has_settings = true;
-      r.max_mA = word(3);
+      r.max_mA = word_at(3);
       r.balancing_on = d[5] == 1;
       r.set_cells = d[6];
       r.bus_address = frame->ID;
@@ -924,7 +924,7 @@ void JkBalancerBattery::receive_can_frame(CAN_frame* frame) {
     case 4:
       for (int i = 0; i < 3; i++) {
         const int cell = d[1] + i;
-        const uint16_t mV = word(2 + i * 2);
+        const uint16_t mV = word_at(2 + i * 2);
         if (cell < JK_CELLS) {
           r.mV[cell] = mV;
           collected[index] |= mV > 500 ? 1UL << cell : 0;

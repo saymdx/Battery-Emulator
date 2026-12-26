@@ -298,6 +298,8 @@ void init_events(void) {
   events.entries[EVENT_JK_WIRE_RESISTANCE].level = EVENT_LEVEL_WARNING;
   events.entries[EVENT_JK_SERVICE].level = EVENT_LEVEL_INFO;
   events.entries[EVENT_DISCHARGE_STOPPED].level = EVENT_LEVEL_INFO;
+  events.entries[EVENT_WAITING_FOR_CHARGE].level = EVENT_LEVEL_INFO;
+  events.entries[EVENT_EMPTY_OPEN].level = EVENT_LEVEL_ERROR;
 }
 
 void set_event(EVENTS_ENUM_TYPE event, int16_t data) {
@@ -399,6 +401,13 @@ void clear_event(EVENTS_ENUM_TYPE event) {
 }
 
 // Sets or clears an event according to the active flag.
+void clear_latched_event(EVENTS_ENUM_TYPE event) {
+  if (events.entries[event].state == EVENT_STATE_ACTIVE_LATCHED) {
+    events.entries[event].state = EVENT_STATE_ACTIVE;
+  }
+  clear_event(event);
+}
+
 void set_or_clear_event(EVENTS_ENUM_TYPE event, bool active, int16_t data) {
   const EVENTS_STATE_TYPE state = events.entries[event].state;
   const bool is_set = (state == EVENT_STATE_ACTIVE) || (state == EVENT_STATE_ACTIVE_LATCHED);
@@ -610,13 +619,17 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
     case EVENT_MODBUS_INVERTER_DETECTED:
       return "Successfully communicating with inverter over Modbus/RS485. Inverter detected!";
     case EVENT_ZERO_CHARGE_IGNORED:
-      return "Inverter kept charging for a minute although 0 A was requested. Contactors opened until restart.";
+      return "Inverter kept charging for a minute although 0 A was requested. Contactors opened.";
     case EVENT_ZERO_DISCHARGE_IGNORED:
       return "Battery nearly empty, too cold or too hot, and still being discharged although 0 A was requested. "
-             "Contactors opened until restart.";
+             "Contactors opened.";
     case EVENT_DISCHARGE_STOPPED:
       return "Discharging is not allowed. The pack voltage in the data column went to the inverter as the cut-off "
              "voltage.";
+    case EVENT_WAITING_FOR_CHARGE:
+      return "Battery nearly empty: 0 A discharge until it is charged. The inverter may take 1 A for itself.";
+    case EVENT_EMPTY_OPEN:
+      return "Battery empty. Contactors opened to save it, until it can be charged.";
     case EVENT_CELL_DEVIATION_CRITICAL:
       return "Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!";
     case EVENT_TEMPERATURE_LIMITS_CURRENT:

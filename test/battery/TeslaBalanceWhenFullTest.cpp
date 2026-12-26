@@ -25,6 +25,9 @@ class TeslaBalanceWhenFullTest : public ::testing::Test {
     pack->setup();
     set_millis64(now);
     balancing(1);
+    // Mux 1: the highest and the lowest cell, 4.10 V. No current is allowed before
+    pack->handle_incoming_can_frame(
+        {.FD = false, .ext_ID = false, .DLC = 8, .ID = 0x332, .data = {0x09, 0x20, 0x02, 0x08}});
   }
   void TearDown() override {
     delete pack;

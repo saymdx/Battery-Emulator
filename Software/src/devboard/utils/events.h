@@ -284,6 +284,8 @@
   XX(EVENT_JK_WIRE_RESISTANCE)               \
   XX(EVENT_JK_SERVICE)                       \
   XX(EVENT_DISCHARGE_STOPPED)                \
+  XX(EVENT_WAITING_FOR_CHARGE)               \
+  XX(EVENT_EMPTY_OPEN)                       \
   XX(EVENT_NOF_EVENTS)
 
 typedef enum { EVENTS_ENUM_TYPE(GENERATE_ENUM) } EVENTS_ENUM_TYPE;
@@ -354,6 +356,8 @@ void set_event(EVENTS_ENUM_TYPE event, int16_t data, uint8_t battery);
 void set_event_latched(EVENTS_ENUM_TYPE event, int16_t data, uint8_t battery);
 void clear_event(EVENTS_ENUM_TYPE event, uint8_t battery);
 void clear_event(EVENTS_ENUM_TYPE event);
+// Also a latched one. Only for what looks after the reason of it itself
+void clear_latched_event(EVENTS_ENUM_TYPE event);
 // Set or clear an event according to the active flag.
 void set_or_clear_event(EVENTS_ENUM_TYPE event, bool active, int16_t data = 0);
 // Suppress a CAN interface's buffer-full / bus-error events for duration_ms from now.
