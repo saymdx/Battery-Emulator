@@ -36,6 +36,10 @@ struct TemperatureLimit {
 static constexpr float COLD_CHARGE_C = 0.05f;
 extern TemperatureLimit temperature_limits[3];
 
+// The cells of the first pack, an LFP one, leave less than the full charge current, see lfp_limits.h
+bool lfp_limits_charge();
+extern uint32_t charge_W_before_lfp_limits;
+
 extern void store_settings_equipment_stop();
 
 void update_machineryprotection(uint32_t currentMillis);

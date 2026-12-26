@@ -304,6 +304,7 @@ void init_events(void) {
   events.entries[EVENT_RADIO_LINK_LOST].level = EVENT_LEVEL_WARNING;
   events.entries[EVENT_RADIO_BATTERY_FAULT].level = EVENT_LEVEL_ERROR;
   events.entries[EVENT_BATTERY_NEEDS_OWN_CAN].level = EVENT_LEVEL_ERROR;
+  events.entries[EVENT_LFP_LIMITS_CURRENT].level = EVENT_LEVEL_INFO;
 }
 
 void set_event(EVENTS_ENUM_TYPE event, int16_t data) {
@@ -625,8 +626,8 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
     case EVENT_ZERO_CHARGE_IGNORED:
       return "Inverter kept charging for a minute although 0 A was requested. Contactors opened.";
     case EVENT_ZERO_DISCHARGE_IGNORED:
-      return "Battery nearly empty, too cold or too hot, and still being discharged although 0 A was requested. "
-             "Contactors opened.";
+      return "Battery nearly empty, too cold, too hot or with cells far apart, and still being discharged although 0 A "
+             "was requested. Contactors opened.";
     case EVENT_DISCHARGE_STOPPED:
       return "Discharging is not allowed. The pack voltage in the data column went to the inverter as the cut-off "
              "voltage.";
@@ -642,6 +643,10 @@ static String get_event_base_message(EVENTS_ENUM_TYPE event) {
       return OWN_CAN_MESSAGE;
     case EVENT_CELL_DEVIATION_CRITICAL:
       return "Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!";
+    case EVENT_LFP_LIMITS_CURRENT:
+      return "LFP battery: less current allowed. Data: 1 = highest cell nearly full, 2 = cells uneven when nearly "
+             "full, "
+             "3 = cells far apart, 4 = temperatures far apart, 5 = nearly empty.";
     case EVENT_TEMPERATURE_LIMITS_CURRENT:
       return "Battery too cold or too warm for full current. It is allowed less until that changes.";
 #ifndef SMALL_FLASH_DEVICE

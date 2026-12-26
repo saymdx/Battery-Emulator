@@ -468,12 +468,13 @@ Successfully communicating with charger. Charger detected!|Зв’язок із 
 Charger not sending messages via CAN for the last 60 seconds. Check wiring!|Зарядний 60 секунд не надсилає даних по CAN. Перевірте дроти!
 Successfully communicating with inverter. Inverter detected!|Зв’язок з інвертором є. Інвертор виявлено!
 Inverter kept charging for a minute although 0 A was requested. Contactors opened.|Інвертор понад хвилину заряджав, хоча дозволено 0 А. Контактори розімкнено.
-Battery nearly empty, too cold or too hot, and still being discharged although 0 A was requested. Contactors opened.|Батарея майже порожня, надто холодна або надто гаряча, а розряд триває, хоча дозволено 0 А. Контактори розімкнено.
+Battery nearly empty, too cold, too hot or with cells far apart, and still being discharged although 0 A was requested. Contactors opened.|Батарея майже порожня, надто холодна, надто гаряча або має великий розбіг комірок, а розряд триває, хоча дозволено 0 А. Контактори розімкнено.
 Battery nearly empty: 0 A discharge until it is charged. The inverter may take 1 A for itself.|Батарея майже порожня: розряд 0 А, доки не зарядиться. Інвертор може брати 1 А для себе.
 Battery empty. Contactors opened to save it, until it can be charged.|Батарея порожня. Контактори розімкнено, щоб її вберегти, доки не з’явиться зарядка.
 No radio link to the other board. The inverter is told 0 A until it is back.|Немає радіозв’язку з іншою платою. Доки він не повернеться, інвертору дозволено 0 А.
 The board at the battery reports a fault. The reason is on the Events page of that board.|Плата біля батареї повідомляє про аварію. Причина на сторінці «Події» тієї плати.
 Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!|Завеликий розбаланс комірок. Контактори розімкнено до перезапуску. Перевірте батарею!
+LFP battery: less current allowed. Data: 1 = highest cell nearly full, 2 = cells uneven when nearly full, 3 = cells far apart, 4 = temperatures far apart, 5 = nearly empty.|Батарея LFP: дозволено менший струм. Дані: 1 = найвища комірка майже повна, 2 = комірки розходяться під кінець заряду, 3 = великий розбіг комірок, 4 = велика різниця температур, 5 = майже порожня.
 Battery too cold or too warm for full current. It is allowed less until that changes.|Батарея надто холодна або надто тепла для повного струму. Поки це так, дозволено менше.
 JK balancers: the contactors stay open. The reason is on the Balancers page.|JK балансири: контактори розімкнені. Причина на сторінці «Балансири».
 A JK balancer is silent or sees another number of cells than set. Its number is in the data column.|Балансир JK мовчить або бачить не стільки комірок, скільки задано. Його номер у стовпці даних.

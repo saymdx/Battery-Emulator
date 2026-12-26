@@ -247,8 +247,14 @@ static void filter_charge_taper_soc(void) {
     }
 
     uint32_t base_W = charge_W;  // Allowance entering the taper, after the user/remote cap
+    /* The highest cell and the state of charge of an LFP pack say the same, so the smaller limit counts
+       instead of one taking its share of the other: the last percents would take many hours. */
+    uint32_t full_W = charge_W;
+    if (lfp_limits_charge() && !parallel_headroom_tracking_active() && voltage_dV > 10) {
+      full_W = MIN(charge_W_before_lfp_limits, current_cap_to_power_W(effective_charge_cap_dA(), voltage_dV));
+    }
     // 64 bit: with several packs this can be their combined limit
-    charge_W = (uint32_t)(((uint64_t)charge_W * (uint32_t)(10000 - soc)) / band);
+    charge_W = MIN(charge_W, (uint32_t)(((uint64_t)full_W * (uint32_t)(10000 - soc)) / band));
 
     /* Optional float charge power: hold a minimum charge power through the
        tail of the band, dropping to 0W only at 100.00% scaled SOC. Keeps

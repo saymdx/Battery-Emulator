@@ -1,6 +1,7 @@
 #include "safety.h"
 #include "../../battery/BATTERIES.h"
 #include "auto_restart.h"
+#include "lfp_limits.h"
 #ifndef SMALL_FLASH_DEVICE  // Chargers are left out of the small flash devices
 #include "../../charger/CHARGERS.h"
 #endif  // SMALL_FLASH_DEVICE
@@ -12,6 +13,7 @@
 #include "../utils/events.h"
 #include "../utils/millis64.h"
 #include "../utils/ota_confirm_gate.h"
+#include "../utils/value_mapping.h"
 
 static bool battery_full_event_fired = false;
 static bool battery_empty_event_fired = false;
@@ -180,6 +182,69 @@ static void apply_temperature_limits(DATALAYER_BATTERY_TYPE& pack, uint8_t index
   apply(pack.status.max_discharge_power_W, limit.discharge, effective_discharge_cap_dA());
 }
 
+static LfpLimits lfp_limits[3];
+static bool discharge_ends_by_lfp_soc = false;
+uint32_t charge_W_before_lfp_limits = 0;
+
+bool lfp_limits_charge() {
+  return lfp_limits[0].charge() < 100;
+}
+
+/* After the temperatures, for every LFP battery that has no such rules of its own. Not while the user has asked a Tesla
+   to balance: that has limits of its own. */
+static void check_lfp_limits() {
+  Battery* const integrations[3] = {battery, battery2, battery3};
+  DATALAYER_BATTERY_TYPE* const packs[3] = {&datalayer.battery, &datalayer.battery2, &datalayer.battery3};
+  const bool heard[3] = {battery_detected, battery2_detected, battery3_detected};
+  LfpReason reason = LfpReason::None;
+  discharge_ends_by_lfp_soc = false;
+  for (uint8_t i = 0; i < 3; i++) {
+    DATALAYER_BATTERY_TYPE& pack = *packs[i];
+    LfpLimits& limits = lfp_limits[i];
+    if (!integrations[i] || !heard[i] || pack.info.chemistry != battery_chemistry_enum::LFP ||
+        user_selected_battery_type == BatteryType::JkBalancers || datalayer.battery_settings.user_requests_balancing) {
+      limits = LfpLimits();
+      continue;
+    }
+    LfpInput in;
+    in.max_mV = pack.status.cell_max_voltage_mV;
+    in.min_mV = pack.status.cell_min_voltage_mV;
+    in.soc_pptt = pack.status.real_soc;
+    in.current_dA = pack.status.current_dA;
+    in.spread_dC =
+        integrations[i]->reports_temperature() ? pack.status.temperature_max_dC - pack.status.temperature_min_dC : 0;
+    limits.update(in);
+
+    uint32_t& charge_W = pack.status.max_charge_power_W;
+    uint32_t& discharge_W = pack.status.max_discharge_power_W;
+    if (i == 0) {
+      charge_W_before_lfp_limits = charge_W;
+      discharge_ends_by_lfp_soc = discharge_W > 0 && limits.discharge() == 0 && !limits.no_discharge();
+    }
+    if (limits.charge() < 100) {
+      const uint32_t full_W = current_cap_to_power_W(effective_charge_cap_dA(), pack.status.voltage_dV);
+      // Inverters don't charge steadily with less than some hundred watts
+      const uint32_t smallest_W =
+          MAX(400, MIN((uint32_t)(pack.info.total_capacity_Wh * LfpLimits::SMALLEST_C), full_W / 5));
+      charge_W = MIN(charge_W, MAX(smallest_W, (uint32_t)((uint64_t)full_W * limits.charge() / 100)));
+    }
+    if (limits.discharge() < 100) {
+      const uint32_t full_W = current_cap_to_power_W(effective_discharge_cap_dA(), pack.status.voltage_dV);
+      discharge_W = MIN(discharge_W, (uint32_t)((uint64_t)full_W * limits.discharge() / 100));
+    }
+    reason = reason == LfpReason::None ? limits.reason() : reason;
+  }
+  if (reason != LfpReason::None) {
+    set_event(EVENT_LFP_LIMITS_CURRENT, (uint8_t)reason);
+  } else {
+    clear_event(EVENT_LFP_LIMITS_CURRENT);
+  }
+}
+
+static bool lfp_allows_no_discharge() {
+  return lfp_limits[0].no_discharge() || lfp_limits[1].no_discharge() || lfp_limits[2].no_discharge();
+}
+
 static void check_temperature_limits() {
   Battery* const integrations[3] = {battery, battery2, battery3};
   DATALAYER_BATTERY_TYPE* const packs[3] = {&datalayer.battery, &datalayer.battery2, &datalayer.battery3};
@@ -316,6 +381,7 @@ static uint8_t radio_inverter_silent_s = 0;
      standby lives on the battery. While the battery waits for a charge, only with more than that.
    - it charges or discharges for a minute with more than an inverter in standby takes while the
      battery is too cold or too hot for it, or charges a cold one with more than it was allowed.
+   - it discharges for a minute with that much although the cells of an LFP battery are far apart.
    Latched: open contactors stop the current, so they would close again at once. */
 static bool zero_current_needed() {
   // An inverter set to run offgrid may never talk, it is not limited then
@@ -343,7 +409,7 @@ bool zero_charge_needed() {
 }
 
 bool zero_discharge_needed() {
-  bool needed = false;
+  bool needed = lfp_allows_no_discharge();
   for (const TemperatureLimit& limit : temperature_limits) {
     needed = needed || limit.discharge == 0;
   }
@@ -367,7 +433,7 @@ static void check_zero_current_respected() {
   const bool overvoltage = any_overvoltage();
   const int16_t current_dA = datalayer.aggregate.current_dA;  // Positive = charging
   bool no_charge = false;
-  bool no_discharge = false;
+  bool no_discharge = lfp_allows_no_discharge();
   bool small_charge = false;
   int small_charge_dA = 0;
   for (const TemperatureLimit& limit : temperature_limits) {
@@ -394,7 +460,7 @@ static void check_zero_current_respected() {
   /* An empty JK balancer battery opens by itself, and closes again to be charged. One that waits for a charge
      feeds an inverter in standby for as long as it can, see update_wait_for_charge(). */
   const bool empty = !user_selected_wait_for_charge && datalayer.battery.status.max_discharge_power_W == 0 &&
-                     datalayer.aggregate.real_soc < EMPTY_BATTERY_SOC_PPTT &&
+                     !discharge_ends_by_lfp_soc && datalayer.aggregate.real_soc < EMPTY_BATTERY_SOC_PPTT &&
                      user_selected_battery_type != BatteryType::JkBalancers;
   if ((empty && current_dA < -ZERO_CURRENT_TOLERANCE_DA) ||
       ((no_discharge || wait_for_charge_active()) && current_dA < -STANDBY_CURRENT_DA)) {
@@ -821,6 +887,7 @@ void update_machineryprotection(uint32_t currentMillis) {
   if (!judged_elsewhere()) {
     check_battery_temperatures(currentMillis);
     check_temperature_limits();
+    check_lfp_limits();
   }
 
   // Too many malformed CAN messages received! EVENT_CAN_CORRUPTED_WARNING is shared by

@@ -94,6 +94,7 @@ add_executable(tests
     ../Software/src/devboard/display/screen.cpp
     ../Software/src/devboard/display/screen_data.cpp
     ../Software/src/devboard/safety/auto_restart.cpp
+    ../Software/src/devboard/safety/lfp_limits.cpp
     ../Software/src/devboard/espnow/radio_link.cpp
     ../Software/src/battery/RADIO-BATTERY.cpp
     ../Software/src/inverter/RADIO-INVERTER.cpp
