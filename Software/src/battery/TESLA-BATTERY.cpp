@@ -3319,8 +3319,6 @@ void TeslaBattery::setup(void) {  // Performs one time setup at startup
   }
   fallback_total_capacity_Wh = datalayer_battery->info.total_capacity_Wh;
 
-  datalayer_battery->info.cell_critical_low_margin_mV = CELL_CRITICAL_LOW_MARGIN;
-
   //IF 3 / Y
   if (user_selected_battery_type == BatteryType::TeslaModel3Y) {
     strncpy(datalayer.system.info.battery_protocol, Name3Y, 63);

@@ -51,8 +51,6 @@ struct DATALAYER_BATTERY_INFO_TYPE {
   uint16_t max_cell_voltage_mV = 4300;
   /** The minimum cellvoltage before shutting down, in milliVolt. 2700 = 2.700 V */
   uint16_t min_cell_voltage_mV = 2700;
-  /** How far below min_cell_voltage_mV a cell opens the contactors, in milliVolt */
-  uint16_t cell_critical_low_margin_mV = 100;
   /** The maxumum allowed deviation between cells, in milliVolt. 500 = 0.500 V */
   uint16_t max_cell_voltage_deviation_mV = 500;
 

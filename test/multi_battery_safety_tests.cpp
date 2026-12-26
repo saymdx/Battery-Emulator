@@ -176,22 +176,6 @@ TEST_F(MultiBatterySafetyTest, CriticalCellUndervoltageOnPack3FaultsTheSystem) {
   EXPECT_EQ(datalayer.aggregate.max_discharge_power_W, 0u);
 }
 
-// A Tesla gets no more discharge from 2.95 V, but keeps its contactors closed down to 2.70 V
-TEST_F(MultiBatterySafetyTest, APackCanStayClosedFurtherBelowItsLowestCellVoltage) {
-  datalayer.battery.info.min_cell_voltage_mV = 2950;
-  datalayer.battery.info.cell_critical_low_margin_mV = 250;
-  datalayer.battery.status.cell_min_voltage_mV = 2701;
-  run_cycle();
-  EXPECT_EQ(state(EVENT_CELL_CRITICAL_UNDER_VOLTAGE), EVENT_STATE_INACTIVE);
-  EXPECT_EQ(datalayer.aggregate.max_discharge_power_W, 0u);
-  EXPECT_NE(datalayer.system.status.system_status, FAULT);
-
-  datalayer.battery.status.cell_min_voltage_mV = 2700;
-  run_cycle();
-  EXPECT_EQ(state(EVENT_CELL_CRITICAL_UNDER_VOLTAGE), EVENT_STATE_ACTIVE);
-  EXPECT_EQ(datalayer.system.status.system_status, FAULT);
-}
-
 // A pack that has not spoken yet still holds its 3700 mV power-on default, which is above an LFP
 // ceiling. That is not a measurement and must not trip anything; its first real reading is.
 TEST_F(MultiBatterySafetyTest, SilentPackDefaultsAreNotCheckedButItsReadingsAre) {
