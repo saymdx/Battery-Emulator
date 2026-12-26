@@ -1,6 +1,7 @@
 #include "wifi.h"
 #include "../../communication/contactorcontrol/comm_contactorcontrol.h"  // hold_pins_across_reset()
 #include "../../communication/nvm/comm_nvm.h"
+#include "../espnow/radio_link.h"
 #include "../hal/board_config.h"        // erase_board_config()
 #include "../hal/hal.h"                 // esp32hal / AP_BUTTON_PIN()
 #include "../network/hostname.h"        // active_hostname()
@@ -106,8 +107,9 @@ static bool wifi_sta_configured() {
 // AP is enabled
 // STA credentials are configured
 // ESPNow is enabled
+// Another board is joined by radio
 static bool wifi_required() {
-  return wifiap_enabled || wifi_sta_configured() || espnow_enabled;
+  return wifiap_enabled || wifi_sta_configured() || espnow_enabled || radio_link.ready();
 }
 
 void init_WiFi() {

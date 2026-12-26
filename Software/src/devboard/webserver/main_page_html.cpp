@@ -16,6 +16,8 @@
 #include "../../datalayer/datalayer_extended.h"
 #include "../../inverter/INVERTERS.h"
 #include "../../shunt/Shunt.h"
+#include "../display/screen_data.h"
+#include "../espnow/radio_link.h"
 #include "../hal/board_config.h"
 #include "../hal/hal.h"
 #include "../network/hostname.h"
@@ -770,6 +772,66 @@ static void append_auto_restart(CheckedHtml& content) {
   content += "</div>";
 }
 
+// The other board of a radio link
+static void append_radio_link(CheckedHtml& content) {
+  const RadioRole role = radio_link.role();
+  if (role == RadioRole::None) {
+    return;
+  }
+  const uint64_t now = millis64();
+  const bool alive = radio_link.alive(now);
+  const bool at_inverter = role == RadioRole::AtInverter;
+  content += alive ? "<div class=k>" : "<div class='k e'>";
+  content += at_inverter ? "<h2>Плата біля батареї</h2>" : "<h2>Плата біля інвертора</h2>";
+  char text[64];
+  if (alive) {
+    const int rssi = radio_link.rssi();
+    snprintf(text, sizeof(text), "%s, %d&nbsp;дБм", rssi > -67 ? "добре" : rssi > -80 ? "середнє" : "слабке", rssi);
+    content += row("Радіо", text);
+  } else if (radio_link.ever()) {
+    snprintf(text, sizeof(text), "немає %lu с", (unsigned long)(radio_link.age_ms(now) / 1000));
+    content += row("Радіозв'язок", text);
+  } else {
+    content += row("Радіозв'язок", "шукаю плату");
+  }
+
+  if (at_inverter) {
+    RadioBatteryData data;
+    if (radio_link.get(data)) {
+      if (alive) {
+        content += row("Реальний заряд", String(data.real_soc_pptt / 100.0f, 1) + " %");
+      }
+      if (data.flags & RadioBatteryData::FAULT) {
+        // The numbers of the events are only the same with the same firmware
+        const char* reason = data.fault < EVENT_NOF_EVENTS && !radio_link.other_version(now)
+                                 ? screen_event_text((EVENTS_ENUM_TYPE)data.fault)
+                                 : nullptr;
+        content += row("Аварія на тій платі", reason ? reason : "причина в її «Подіях»");
+      }
+    }
+  } else {
+    if (alive) {
+      content += row("Інвертор на зв'язку", tick_mark(inverter_talks()));
+    }
+    if (datalayer.system.info.equipment_stop_far) {
+      content += "<p>На тій платі натиснуто аварійну зупинку. Зніміть її там.</p>";
+    }
+  }
+
+  if (!radio_link.ready()) {
+    content += "<p>Впишіть у налаштуваннях однаковий код на обох платах, від 8 символів.</p>";
+  } else if (!alive && radio_link.other_code(now)) {
+    content += "<p>Поруч є плата з іншим кодом. Код має бути однаковий.</p>";
+  } else if (radio_link.other_version(now)) {
+    content += "<p>На платах різні прошивки. Поставте однакову.</p>";
+  } else if (!alive && at_inverter) {
+    content += "<p>Інвертору передаю 0 А, доки зв'язок не повернеться.</p>";
+  } else if (!alive) {
+    content += "<p>Батарею захищаю далі сам.</p>";
+  }
+  content += "</div>";
+}
+
 static bool render_live(CheckedHtml& content) {
   if (!content.reserve(LIVE_RESERVE_BYTES)) {
     return false;
@@ -826,6 +888,7 @@ static bool render_live(CheckedHtml& content) {
 
   content += "<div class=st>";
   append_status_card(content);
+  append_radio_link(content);
 #ifndef SMALL_FLASH_DEVICE
   append_charger_card(content);
 #endif  // SMALL_FLASH_DEVICE

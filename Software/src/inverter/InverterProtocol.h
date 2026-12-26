@@ -39,6 +39,7 @@ enum class InverterProtocolType {
 #if !defined(SMALL_FLASH_DEVICE) || defined(SELECTED_ONLY)
   FelicityTRex = 28,
 #endif
+  RadioLink = 29,
   Highest
 };
 
@@ -53,7 +54,7 @@ extern bool inverter_type_uses_rs485(InverterProtocolType type);
 // offer "Using inverter values" for the inverter picked in the form, without instantiating it.
 extern bool inverter_type_provides_shunt(InverterProtocolType type);
 
-enum class InverterInterfaceType { Can, Rs485, Modbus };
+enum class InverterInterfaceType { Can, Rs485, Modbus, Radio };
 
 // The abstract base class for all inverter protocols
 class InverterProtocol {

@@ -7,8 +7,10 @@
 #include "../../datalayer/battery_aggregate.h"
 #include "../../datalayer/datalayer.h"
 #include "../../inverter/INVERTERS.h"
+#include "../espnow/radio_link.h"
 #include "../safety/auto_restart.h"
 #include "../safety/safety.h"
+#include "../utils/millis64.h"
 
 static constexpr uint64_t RESET_SHOWN_MS = 10 * 60 * 1000;
 
@@ -54,6 +56,10 @@ const char* screen_event_text(EVENTS_ENUM_TYPE event) {
       return "Розряд попри 0 А";
     case EVENT_EMPTY_OPEN:
       return "Батарея розряджена";
+    case EVENT_RADIO_LINK_LOST:
+      return "Нема радіозв'язку";
+    case EVENT_RADIO_BATTERY_FAULT:
+      return "Аварія біля батареї";
     case EVENT_BATTERY_CHG_DISCHG_STOP_REQ:
       return battery && battery->own_supply_latch() ? "Замало 12 В" : "Батарея просить стоп";
     case EVENT_BATTERY_CHG_STOP_REQ:
@@ -258,6 +264,9 @@ static void collect_waiting(ScreenData& data) {
   if (!battery) {
     data.waits_for = "НЕМАЄ БАТАРЕЇ";
     data.waits_note = "Виберіть на сторінці";
+  } else if (radio_link.role() == RadioRole::AtInverter && !radio_link.alive(millis64())) {
+    data.waits_for = "ШУКАЮ ПЛАТУ";
+    data.waits_note = "Радіо до батареї";
   } else if (!battery_detected) {
     data.waits_for = "ЧЕКАЮ БАТАРЕЮ";
     data.waits_note = "Батарея мовчить";
@@ -342,13 +351,7 @@ void collect_screen_data(ScreenData& data, uint64_t now_ms) {
     data.minutes = minutes > 100 * 60 ? 100 * 60 : minutes;
   }
 
-  data.contactors_open = abs(all.current_dA) < 10;
-  if (contactor_control_enabled) {
-    data.contactors_open =
-        datalayer.system.status.contactors_engaged == 0 || datalayer.system.status.contactors_engaged == 2;
-  } else if (battery) {
-    data.contactors_open = data.contactors_open && battery->contactors_reported_open();
-  }
+  data.contactors_open = contactors_look_open();
 
   static const char* waited_for = nullptr;
   static const char* fault_before = nullptr;

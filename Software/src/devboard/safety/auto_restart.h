@@ -116,5 +116,7 @@ void reset_auto_restart();
 
 // Whether the inverter has been heard lately
 bool inverter_talks();
+// As far as the board or the battery can tell
+bool contactors_look_open();
 
 #endif

@@ -69,6 +69,7 @@ enum class BatteryType {
   Fiat500e = 62,
   FordF150Lightning = 63,
   JkBalancers = 64,
+  RadioLink = 65,
   Highest
 };
 

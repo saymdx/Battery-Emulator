@@ -10,9 +10,11 @@
 //    unaligned struct access.
 
 #include "espnow.h"
+#include "radio_link.h"
 
 #include <WiFi.h>
 #include <esp_now.h>
+#include <esp_wifi.h>
 #include <string.h>
 #include <atomic>
 #include "../../battery/BATTERIES.h"
@@ -656,19 +658,42 @@ static void send_event_frame(EVENTS_ENUM_TYPE handle, const EVENTS_STRUCT_TYPE* 
 // Public interface
 // ---------------------------------------------------------------------------------------
 
+// The telemetry and the link to another board share the driver
+static bool driver_running = false;
+
+static bool start_driver() {
+  // Wi-Fi has to be up before ESP-NOW is initialized.
+  if ((WiFi.getMode() != WIFI_AP_STA) && (WiFi.getMode() != WIFI_STA)) {
+    return false;
+  }
+  if (!driver_running) {
+    driver_running = esp_now_init() == ESP_OK;
+    if (!driver_running) {
+      logging.println("Error initializing ESPNow");
+    }
+  }
+  return driver_running;
+}
+
+static bool add_broadcast_peer() {
+  if (esp_now_is_peer_exist(broadcast_mac)) {
+    return true;
+  }
+  esp_now_peer_info_t peer = {};
+  peer.channel = 0;
+  peer.encrypt = false;
+  peer.ifidx = WIFI_IF_STA;
+  memcpy(peer.peer_addr, broadcast_mac, 6);
+  return esp_now_add_peer(&peer) == ESP_OK;
+}
+
 void init_espnow() {
   if (espnow_initialized) {
     return;
   }
 
-  // Wi-Fi has to be up before ESP-NOW is initialized.
-  if ((WiFi.getMode() != WIFI_AP_STA) && (WiFi.getMode() != WIFI_STA)) {
+  if (!start_driver()) {
     logging.println("Wifi should be initialized before using ESPNow");
-    return;
-  }
-
-  if (esp_now_init() != ESP_OK) {
-    logging.println("Error initializing ESPNow");
     return;
   }
 
@@ -680,14 +705,8 @@ void init_espnow() {
 
   const uint8_t peers = register_configured_peers();
   if (peers == 0) {
-    esp_now_peer_info_t peer = {};
-    peer.channel = 0;
-    peer.encrypt = false;
-    peer.ifidx = WIFI_IF_STA;
-    memcpy(peer.peer_addr, broadcast_mac, 6);
-    if (esp_now_add_peer(&peer) != ESP_OK) {
+    if (!add_broadcast_peer()) {
       logging.println("Failed to add ESPNow broadcast peer");
-      esp_now_deinit();
       return;
     }
     memcpy(peer_macs[0], broadcast_mac, 6);
@@ -723,11 +742,89 @@ static void stop_espnow() {
     return;
   }
   espnow_initialized = false;
-  // esp_now_deinit() also removes all registered peers.
-  esp_now_deinit();
+  if (radio_link.ready()) {
+    for (uint8_t i = 0; i < peer_count; i++) {
+      if (memcmp(peer_macs[i], broadcast_mac, 6) != 0) {
+        esp_now_del_peer(peer_macs[i]);
+      }
+    }
+  } else {
+    // esp_now_deinit() also removes all registered peers.
+    esp_now_deinit();
+    driver_running = false;
+  }
   peer_count = 0;
   phase = PHASE_IDLE;
   logging.println("ESPNow stopped");
+}
+
+// ---------------------------------------------------------------------------------------
+// The link to another board, see radio_link.h
+// ---------------------------------------------------------------------------------------
+
+static void on_link_frame(const esp_now_recv_info_t* info, const uint8_t* data, int length) {
+  if (length > 0) {
+    radio_link.receive(data, length, info->rx_ctrl ? info->rx_ctrl->rssi : 0, millis64());
+  }
+}
+
+static bool start_link() {
+  static bool started = false;
+  if (!started && start_driver() && add_broadcast_peer()) {
+    // Asleep between the beacons of the router, the board would miss most of the frames
+    WiFi.setSleep(false);
+    started = esp_now_register_recv_cb(on_link_frame) == ESP_OK;
+    if (started) {
+      logging.println("Radio link started");
+    }
+  }
+  return started;
+}
+
+static void follow_channel(uint64_t now) {
+  static RadioChannelSearch search;
+  uint8_t channel = 0;
+  wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
+  esp_wifi_get_channel(&channel, &second);
+  const bool may = !wifi_connected() && WiFi.softAPgetStationNum() == 0;
+  const uint8_t next = search.next(radio_link.role(), may, radio_link.alive(now), channel, now);
+  if (next != 0) {
+    // Refused during a scan. Then it's the next one's turn
+    esp_wifi_set_channel(next, WIFI_SECOND_CHAN_NONE);
+  }
+}
+
+static void update_radio_link() {
+  if (!radio_link.ready() || !start_link()) {
+    return;
+  }
+  static uint64_t sent_ms = 0;
+  static uint64_t cells_ms = 0;
+  static uint8_t next_cell = 0;
+  uint8_t frame[RadioLink::MAX_FRAME];
+  const uint64_t now = millis64();
+  if (now - sent_ms >= RadioLink::SEND_MS) {
+    sent_ms = now;
+    const size_t length = radio_link.build(frame);
+    if (length > 0) {
+      esp_now_send(broadcast_mac, frame, length);
+    }
+    follow_channel(now);
+  } else if (now - sent_ms >= RadioLink::SEND_MS / 2 && now - cells_ms >= RadioLink::SEND_MS) {
+    // The cells are only to look at: one part of them now and then
+    static constexpr uint64_t CELLS_MS = 5000;
+    if (next_cell == 0 && now - cells_ms < CELLS_MS) {
+      return;
+    }
+    cells_ms = now;
+    const auto& pack = datalayer.battery;
+    const size_t length =
+        radio_link.build_cells(frame, pack.status.cell_voltages_mV, pack.info.number_of_cells, next_cell);
+    next_cell = length > 0 ? next_cell + RadioLink::CELLS_IN_FRAME : 0;
+    if (length > 0) {
+      esp_now_send(broadcast_mac, frame, length);
+    }
+  }
 }
 
 void request_espnow_running(bool run) {
@@ -746,7 +843,11 @@ void update_espnow() {
     stop_espnow();
   }
 
-  if (!espnow_initialized || ota_active) {
+  if (ota_active) {
+    return;
+  }
+  update_radio_link();
+  if (!espnow_initialized) {
     return;
   }
 

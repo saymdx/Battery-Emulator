@@ -8,7 +8,9 @@
 #include "../../datalayer/datalayer.h"
 #include "../../devboard/utils/logging.h"
 #include "../../inverter/INVERTERS.h"
+#include "../espnow/radio_link.h"
 #include "../utils/events.h"
+#include "../utils/millis64.h"
 #include "../utils/ota_confirm_gate.h"
 
 static bool battery_full_event_fired = false;
@@ -64,6 +66,11 @@ static void check_can_component_alive(uint8_t& still_alive_counter, bool& detect
     --still_alive_counter;
     clear_event(missing_event);
   }
+}
+
+// A battery behind a radio link has a board of its own that judges it, this one would only do it twice, with old data
+static bool judged_elsewhere() {
+  return user_selected_battery_type == BatteryType::RadioLink;
 }
 
 /* Temperature limits are global, and so are the three events they raise. Every configured
@@ -298,6 +305,9 @@ static bool event_active(EVENTS_ENUM_TYPE event) {
   return state == EVENT_STATE_ACTIVE || state == EVENT_STATE_ACTIVE_LATCHED;
 }
 
+// The inverter behind a radio link: its board isn't heard, or that board doesn't hear it
+static uint8_t radio_inverter_silent_s = 0;
+
 /* Without an inverter to talk to, or with a worn out battery, 0 A is allowed and the contactors stay
    closed. They open when the inverter doesn't keep to it:
    - it charges for a minute. Also when the 0 A is there because of a too high voltage. Not when the
@@ -310,7 +320,8 @@ static bool event_active(EVENTS_ENUM_TYPE event) {
 static bool zero_current_needed() {
   // An inverter set to run offgrid may never talk, it is not limited then
   const bool inverter_missing = !user_selected_inverter_offgrid && (event_active(EVENT_CAN_INVERTER_MISSING) ||
-                                                                    event_active(EVENT_MODBUS_INVERTER_MISSING));
+                                                                    event_active(EVENT_MODBUS_INVERTER_MISSING) ||
+                                                                    radio_inverter_silent_s >= CAN_STILL_ALIVE);
   return inverter_missing || event_active(EVENT_SOH_LOW);
 }
 
@@ -347,6 +358,10 @@ static void check_zero_current_respected() {
   if (stop) {
     datalayer.battery.status.max_charge_power_W = 0;
     datalayer.battery.status.max_discharge_power_W = 0;
+  }
+
+  if (judged_elsewhere()) {
+    return;
   }
 
   const bool overvoltage = any_overvoltage();
@@ -602,8 +617,10 @@ void update_machineryprotection(uint32_t currentMillis) {
     // Temperature checks for every configured battery are done together in
     // check_battery_temperatures(), called further down.
 
-    check_pack_voltage(datalayer.battery, 1);
-    check_cell_voltages(datalayer.battery, 1);
+    if (!judged_elsewhere()) {
+      check_pack_voltage(datalayer.battery, 1);
+      check_cell_voltages(datalayer.battery, 1);
+    }
 
     //If user is requesting charge to stop at a specific voltage
     static bool charge_blocked = false;
@@ -680,14 +697,22 @@ void update_machineryprotection(uint32_t currentMillis) {
       clear_event(EVENT_SOH_LOW);
     }
 
-    check_soc_plausibility(battery, datalayer.battery, 1);
-    check_cell_deviation(datalayer.battery, 1);
-    check_limits_respected(battery, datalayer.battery, 1);
+    if (!judged_elsewhere()) {
+      check_soc_plausibility(battery, datalayer.battery, 1);
+      check_cell_deviation(datalayer.battery, 1);
+      check_limits_respected(battery, datalayer.battery, 1);
+    }
 
     // Check that the BMS has been seen and is still sending CAN messages.
     // If we go 60s without messages we raise an error
     check_can_component_alive(datalayer.battery.status.CAN_battery_still_alive, battery_detected,
                               EVENT_CAN_BATTERY_DETECTED, EVENT_CAN_BATTERY_MISSING, can_config.battery);
+  }
+
+  if (!inverter || inverter->interface_type() != InverterInterfaceType::Radio || inverter_talks()) {
+    radio_inverter_silent_s = 0;
+  } else if (radio_inverter_silent_s < CAN_STILL_ALIVE) {
+    radio_inverter_silent_s++;
   }
 
   if (inverter && inverter->interface_type() == InverterInterfaceType::Can) {
@@ -793,8 +818,10 @@ void update_machineryprotection(uint32_t currentMillis) {
   check_soh_difference();
 
   // Temperature limits are shared by all batteries, so all of them are checked in one pass
-  check_battery_temperatures(currentMillis);
-  check_temperature_limits();
+  if (!judged_elsewhere()) {
+    check_battery_temperatures(currentMillis);
+    check_temperature_limits();
+  }
 
   // Too many malformed CAN messages received! EVENT_CAN_CORRUPTED_WARNING is shared by
   // all batteries; evaluate them together so one battery's clean state can no longer
@@ -903,16 +930,24 @@ void setBatteryPause(bool pause_battery, bool pause_CAN, EquipmentStop equipment
   DEBUG_PRINTF("Battery pause sequence %d %d %d %d\n", pause_battery, pause_CAN, equipment_stop, store_settings);
 
   // First handle equipment stop / resume
-  if (equipment_stop == STOP && !datalayer.system.info.equipment_stop_active) {
-    datalayer.system.info.equipment_stop_active = true;
-    if (store_settings) {
-      store_settings_equipment_stop();
+  if (equipment_stop != UNCHANGED) {
+    auto& info = datalayer.system.info;
+    const bool stop = equipment_stop == STOP;
+    if (!store_settings) {
+      info.equipment_stop_far = stop;
+    } else {
+      const bool changed = info.equipment_stop_here != stop;
+      info.equipment_stop_here = stop;
+      if (changed) {
+        store_settings_equipment_stop();
+      }
+      if (!stop && !radio_link.alive(millis64())) {
+        info.equipment_stop_far = false;  // The board that could release it is gone
+      }
     }
-  } else if (equipment_stop == RESUME && datalayer.system.info.equipment_stop_active) {
-    datalayer.system.info.equipment_stop_active = false;
-    if (store_settings) {
-      store_settings_equipment_stop();
-    }
+    // Whoever pressed it has to release it
+    info.equipment_stop_active = info.equipment_stop_here || info.equipment_stop_far;
+    pause_battery = pause_battery || info.equipment_stop_active;
   }
 
   emulator_pause_CAN_send_ON = pause_CAN;

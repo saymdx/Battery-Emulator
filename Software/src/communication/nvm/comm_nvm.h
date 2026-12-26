@@ -26,6 +26,7 @@ void init_stored_settings();
  * @return void
  */
 void store_settings_equipment_stop();
+void store_settings_radio_stop(bool stop);  // Of the board at the inverter
 
 /**
  * @brief Persist a WatchDogTimeout the inverter changed, if one is pending

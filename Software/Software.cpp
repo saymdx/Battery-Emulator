@@ -22,6 +22,7 @@
 #include "src/datalayer/datalayer.h"
 #include "src/devboard/display/display.h"
 #include "src/devboard/espnow/espnow.h"
+#include "src/devboard/espnow/radio_link.h"
 #include "src/devboard/hal/board_config.h"
 #include "src/devboard/mqtt/mqtt.h"
 #include "src/devboard/safety/parallel_safety.h"
@@ -701,6 +702,7 @@ void setup() {
   init_events();
 
   init_stored_settings();
+  init_radio_link();  // Before the connectivity task, which starts Wi-Fi for it
 
   // Allocate the web log buffer right after the settings turn web logging on, before anything
   // can log (report_ota_rollback(), the connectivity task): logging writes straight into it.

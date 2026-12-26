@@ -165,7 +165,11 @@
     }
 
     form .if-battery, form .if-inverter, form .if-shunt, form .no-jk, form .no-jkbt { display: contents; }
-    form[data-battery="0"] .if-battery { display: none; }
+    form[data-battery="0"] .if-battery, form[data-battery="65"] .if-battery { display: none; }
+    form .if-wired { display: contents; }
+    form .if-radio { display: none; }
+    form[data-battery="65"] .if-radio, form[data-inverter="29"] .if-radio { display: block; }
+    form[data-battery="65"] .no-radio, form[data-inverter="29"] .if-wired { display: none; }
     form[data-inverter="0"] .if-inverter { display: none; }    
     form[data-shunttype="0"] .if-shunt { display: none; }
 
@@ -750,7 +754,16 @@
         </div>
 
 )rawliteral" JK_CARDS_HTML TEMPERATURE_CARD_HTML R"rawliteral(
-        <div class="settings-card needs-hw">
+        <div class="settings-card needs-hw if-radio">
+        <h3>Radio link of two boards</h3>
+        <div class='sg'>
+        <label>The same code on both boards: </label>
+        <input type='text' name='RADIOCODE' value="%RADIOCODE%" pattern="[A-Za-z0-9]{8,32}" maxlength="32"
+        autocomplete="off" />
+        </div>
+        </div>
+
+        <div class="settings-card needs-hw no-radio">
         <h3>Empty battery and restart</h3>
         <div style='display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; align-items: center;'>
         <label>Wait for a charge with 0 A: </label>
@@ -780,9 +793,11 @@
         </select>
 
         <div class="if-inverter">        
+        <div class="if-wired">
         <label>Inverter interface: </label><select name='INVCOMM'>
         %INVCOMM%     
         </select>
+        </div>
         </div>
 
         <div class="if-sofar">

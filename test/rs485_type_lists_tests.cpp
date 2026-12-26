@@ -28,7 +28,8 @@ enum ListCheck { ListRight = 0, ListWrong = 1, NotCreated = 2 };
   if (!inverter) {
     std::exit(NotCreated);
   }
-  bool rs485 = inverter->interface_type() != InverterInterfaceType::Can;
+  const InverterInterfaceType interface = inverter->interface_type();
+  bool rs485 = interface == InverterInterfaceType::Rs485 || interface == InverterInterfaceType::Modbus;
   std::exit(rs485 == inverter_type_uses_rs485(type) ? ListRight : ListWrong);
 }
 

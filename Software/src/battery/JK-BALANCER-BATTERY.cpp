@@ -6,6 +6,7 @@
 #include "../communication/jk_ble/jk_ble.h"
 #include "../datalayer/battery_aggregate.h"
 #include "../datalayer/datalayer.h"
+#include "../devboard/safety/auto_restart.h"
 #include "../devboard/safety/safety.h"
 #include "../devboard/utils/events.h"
 #include "../devboard/utils/logging.h"
@@ -361,14 +362,7 @@ static bool inverter_alive() {
   if (user_selected_inverter_offgrid) {
     return true;  // Never talks
   }
-  if (!inverter) {
-    return false;
-  }
-  if (inverter->interface_type() == InverterInterfaceType::Can) {
-    return inverter_detected && datalayer.system.status.CAN_inverter_still_alive > 0;
-  }
-  const EVENTS_STATE_TYPE state = get_event_pointer(EVENT_MODBUS_INVERTER_MISSING)->state;
-  return state != EVENT_STATE_ACTIVE && state != EVENT_STATE_ACTIVE_LATCHED;
+  return inverter_talks();
 }
 
 void JkBalancerBattery::update_values() {

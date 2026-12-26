@@ -25,6 +25,7 @@
 #include "PYLON-CAN.h"
 #include "PYLON-LV-CAN.h"
 #include "PYLON-LV-RS485.h"
+#include "RADIO-INVERTER.h"
 #include "SCHNEIDER-CAN.h"
 #include "SMA-BYD-H-CAN.h"
 #include "SMA-BYD-HVS-CAN.h"
@@ -82,8 +83,8 @@ std::string user_selected_givenergy_lv_serial;  //Battery serial for GivEnergy L
 std::vector<InverterProtocolType> supported_inverter_protocols() {
 #ifdef SELECTED_ONLY
   // The protocols kept in the T-CAN485 and T-2CAN images
-  return {InverterProtocolType::None, InverterProtocolType::BydCan, InverterProtocolType::Pylon,
-          InverterProtocolType::DeyeBOS, InverterProtocolType::FelicityTRex};
+  return {InverterProtocolType::None,    InverterProtocolType::BydCan,       InverterProtocolType::Pylon,
+          InverterProtocolType::DeyeBOS, InverterProtocolType::FelicityTRex, InverterProtocolType::RadioLink};
 #else
   std::vector<InverterProtocolType> types;
 
@@ -179,6 +180,9 @@ extern const char* name_for_inverter_type(InverterProtocolType type) {
     case InverterProtocolType::PylonLV485:
       return PylonLV485InverterProtocol::Name;
 
+    case InverterProtocolType::RadioLink:
+      return RadioInverter::Name;
+
     case InverterProtocolType::Schneider:
       return SchneiderInverter::Name;
 
@@ -248,6 +252,9 @@ bool setup_inverter() {
     case InverterProtocolType::FelicityTRex:
       inverter = new FelicityTRexInverter();
       break;
+    case InverterProtocolType::RadioLink:
+      inverter = new RadioInverter();
+      break;
     case InverterProtocolType::None:
       return true;
     default:
@@ -315,6 +322,10 @@ bool setup_inverter() {
 
     case InverterProtocolType::Pylon:
       inverter = new PylonInverter();
+      break;
+
+    case InverterProtocolType::RadioLink:
+      inverter = new RadioInverter();
       break;
 
     case InverterProtocolType::PylonLv:

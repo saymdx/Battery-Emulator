@@ -19,6 +19,7 @@
 #include "../../lib/ESP32Async-ESPAsyncWebServer/src/ESPAsyncWebServer.h"
 #include "../../shunt/QNHCK2-16.h"
 #include "../../shunt/Shunt.h"
+#include "../espnow/radio_link.h"
 #include "../mqtt/mqtt.h"
 #include "../network/ntp.h"
 #include "../utils/logging.h"
@@ -61,8 +62,8 @@ void register_save_settings_routes(AsyncWebServer& server) {
   };
 
   const char* stringSettingNames[] = {
-      "APPASSWORD", "HOSTNAME", "MQTTSERVER",  "MQTTUSER", "MQTTPASSWORD",
-      "HTTPUSER",   "HTTPPASS", "HADISCTOPIC", "SYSLOGIP", "ESPNOWMACS",
+      "APPASSWORD", "HOSTNAME",    "MQTTSERVER", "MQTTUSER",   "MQTTPASSWORD", "HTTPUSER",
+      "HTTPPASS",   "HADISCTOPIC", "SYSLOGIP",   "ESPNOWMACS", "RADIOCODE",
 #ifndef SMALL_FLASH_DEVICE
       "GIVSERIAL",
 #endif  // SMALL_FLASH_DEVICE
@@ -123,9 +124,28 @@ void register_save_settings_routes(AsyncWebServer& server) {
 
           auto batteryType =
               static_cast<BatteryType>(paramUInt("battery", settings.getUInt("BATTTYPE", (int)BatteryType::None)));
+          auto inverterType = static_cast<InverterProtocolType>(
+              paramUInt("inverter", settings.getUInt("INVTYPE", (int)InverterProtocolType::None)));
+          const bool batteryFar = batteryType == BatteryType::RadioLink;
+          const bool inverterFar = inverterType == InverterProtocolType::RadioLink;
+          if (batteryFar && inverterFar) {
+            request->send(400, "text/plain",
+                          "Only one of the two can be the other board: the battery on the board at the inverter, the "
+                          "inverter on the board at the battery.");
+            return;
+          }
+          if (batteryFar || inverterFar) {
+            auto code = request->getParam("RADIOCODE", true);
+            const size_t length = code != nullptr ? code->value().length() : settings.getString("RADIOCODE").length();
+            if (length < RadioLink::MIN_CODE || length >= sizeof(user_selected_radio_code)) {
+              request->send(400, "text/plain",
+                            "The radio link needs a code of 8 to 32 letters or digits, the same on both boards.");
+              return;
+            }
+          }
           uint32_t batteryComm[3];
           int batteryCount = 0;
-          if (batteryType != BatteryType::None && batteryType != BatteryType::TestFake) {
+          if (batteryType != BatteryType::None && batteryType != BatteryType::TestFake && !batteryFar) {
             batteryComm[batteryCount++] =
                 paramUInt("BATTCOMM", settings.getUInt("BATTCOMM", (int)comm_interface::CanNative));
             if (paramBool("DBLBTR") && battery_supports_double(batteryType)) {

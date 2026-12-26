@@ -92,6 +92,12 @@ Pylon, 30k offset|Pylon, зсув 30k
 Pylon, invert byteorder|Pylon, інший порядок байтів
 Pylon, manufacturer name|Pylon, назва виробника
 Stop discharging by voltage|Зупиняти розряд напругою
+Radio link of two boards|Радіозв’язок двох плат
+The same code on both boards|Однаковий код на обох платах
+Battery board over radio|Плата біля батареї (радіо)
+Inverter board over radio|Плата біля інвертора (радіо)
+Only one of the two can be the other board: the battery on the board at the inverter, the inverter on the board at the battery.|Радіо вибирають лише в одному місці: на платі біля інвертора це батарея, на платі біля батареї це інвертор.
+The radio link needs a code of 8 to 32 letters or digits, the same on both boards.|Для радіозв’язку потрібен код із 8–32 латинських літер або цифр, однаковий на обох платах.
 Empty battery and restart|Розряджена батарея й автоповтор
 Wait for a charge with 0 A|Чекати зарядки з розрядом 0 А
 From this real SOC, %|Від реального SOC, %
@@ -463,6 +469,8 @@ Inverter kept charging for a minute although 0 A was requested. Contactors opene
 Battery nearly empty, too cold or too hot, and still being discharged although 0 A was requested. Contactors opened.|Батарея майже порожня, надто холодна або надто гаряча, а розряд триває, хоча дозволено 0 А. Контактори розімкнено.
 Battery nearly empty: 0 A discharge until it is charged. The inverter may take 1 A for itself.|Батарея майже порожня: розряд 0 А, доки не зарядиться. Інвертор може брати 1 А для себе.
 Battery empty. Contactors opened to save it, until it can be charged.|Батарея порожня. Контактори розімкнено, щоб її вберегти, доки не з’явиться зарядка.
+No radio link to the other board. The inverter is told 0 A until it is back.|Немає радіозв’язку з іншою платою. Доки він не повернеться, інвертору дозволено 0 А.
+The board at the battery reports a fault. The reason is on the Events page of that board.|Плата біля батареї повідомляє про аварію. Причина на сторінці «Події» тієї плати.
 Cell voltage difference stayed too high. Contactors opened until restart. Inspect battery!|Завеликий розбаланс комірок. Контактори розімкнено до перезапуску. Перевірте батарею!
 Battery too cold or too warm for full current. It is allowed less until that changes.|Батарея надто холодна або надто тепла для повного струму. Поки це так, дозволено менше.
 JK balancers: the contactors stay open. The reason is on the Balancers page.|JK балансири: контактори розімкнені. Причина на сторінці «Балансири».

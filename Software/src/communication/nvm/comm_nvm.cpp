@@ -8,6 +8,7 @@
 #include "../../communication/can/comm_can.h"
 #include "../../datalayer/battery_aggregate.h"
 #include "../../datalayer/datalayer_extended.h"
+#include "../../devboard/espnow/radio_link.h"
 #include "../../devboard/mqtt/mqtt.h"
 #ifdef HW_UNIFIED_S3
 #include "../../devboard/hal/board_config.h"
@@ -67,6 +68,8 @@ void init_stored_settings() {
 
   // Always get the equipment stop status
   datalayer.system.info.equipment_stop_active = settings.getBool("EQUIPMENT_STOP", false);
+  datalayer.system.info.equipment_stop_here = datalayer.system.info.equipment_stop_active;
+  radio_remote_stop = settings.getBool("RADIOSTOP", false);
   if (datalayer.system.info.equipment_stop_active) {
     DEBUG_PRINTF("Equipment stop status set in boot.");
   }
@@ -174,6 +177,7 @@ void init_stored_settings() {
   user_selected_wait_soc = wait_soc < 2 ? 2 : (wait_soc > 50 ? 50 : wait_soc);
   user_selected_auto_restart = settings.getBool("AUTORESTART", false);
   user_selected_cut_bms_supply = settings.getBool("CUTBMS", false);
+  strlcpy(user_selected_radio_code, settings.getString("RADIOCODE").c_str(), sizeof(user_selected_radio_code));
   user_selected_inverter_long_CAN_timeout = settings.getBool("SLOWCANINV", false);
   user_selected_LEAF_interlock_mandatory = settings.getBool("INTERLOCKREQ", false);
   // Balancing strategy of each LEAF pack, stored as the two CHG_STA_RQ bits themselves. 11b is the
@@ -458,7 +462,13 @@ void clear_wifi_sta_settings() {
 
 void store_settings_equipment_stop() {
   BatteryEmulatorSettingsStore settings(false);
-  settings.saveBool("EQUIPMENT_STOP", datalayer.system.info.equipment_stop_active);
+  settings.saveBool("EQUIPMENT_STOP", datalayer.system.info.equipment_stop_here);
+}
+
+void store_settings_radio_stop(bool stop) {
+  radio_remote_stop = stop;
+  BatteryEmulatorSettingsStore settings(false);
+  settings.saveBool("RADIOSTOP", stop);
 }
 
 void store_settings_inverter_watchdog() {

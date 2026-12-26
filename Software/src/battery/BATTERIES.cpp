@@ -48,6 +48,7 @@
 #include "NISSAN-LEAF-BATTERY.h"
 #include "ORION-BMS.h"
 #include "PYLON-BATTERY.h"
+#include "RADIO-BATTERY.h"
 #include "RANGE-ROVER-PHEV-BATTERY.h"
 #include "RELION-LV-BATTERY.h"
 #include "RENAULT-KANGOO-BATTERY.h"
@@ -79,11 +80,12 @@ std::vector<BatteryType> supported_battery_types() {
   // The batteries kept in the T-CAN485 and T-2CAN images: Tesla on both, the others on the T-2CAN only.
   // The BYD needs a CAN channel of its own, apart from the inverter's, which the T-CAN485 does not have.
   return {
-      BatteryType::None,     BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX,
+      BatteryType::None,      BatteryType::TeslaModel3Y, BatteryType::TeslaModelSX,
 #ifdef HW_LILYGO2CAN
-      BatteryType::VolvoSpa, BatteryType::FordMachE,    BatteryType::FordF150Lightning,
-      BatteryType::BydAtto3, BatteryType::JkBalancers,
+      BatteryType::VolvoSpa,  BatteryType::FordMachE,    BatteryType::FordF150Lightning,
+      BatteryType::BydAtto3,  BatteryType::JkBalancers,
 #endif  // HW_LILYGO2CAN
+      BatteryType::RadioLink,
   };
 #else
   std::vector<BatteryType> types;
@@ -218,6 +220,8 @@ const char* name_for_battery_type(BatteryType type) {
       return NissanLeafBattery::Name;
     case BatteryType::Pylon:
       return PylonBattery::Name;
+    case BatteryType::RadioLink:
+      return RadioBattery::Name;
     case BatteryType::DalyBms:
       return DalyBms::Name;
     case BatteryType::RjxzsBms:
@@ -330,6 +334,8 @@ Battery* create_battery(BatteryType type) {
     case BatteryType::JkBalancers:
       return new JkBalancerBattery();
 #endif  // HW_LILYGO2CAN
+    case BatteryType::RadioLink:
+      return new RadioBattery();
     default:
       return nullptr;
   }
@@ -421,6 +427,8 @@ Battery* create_battery(BatteryType type) {
       return new NissanLeafBattery();
     case BatteryType::Pylon:
       return new PylonBattery();
+    case BatteryType::RadioLink:
+      return new RadioBattery();
     case BatteryType::DalyBms:
       return new DalyBms();
     case BatteryType::RjxzsBms:
@@ -563,6 +571,7 @@ bool battery_detects_capacity(BatteryType type) {
     case BatteryType::MgGen1:
     case BatteryType::NissanLeaf:
     case BatteryType::Pylon:
+    case BatteryType::RadioLink:
     case BatteryType::RenaultTwizy:
     case BatteryType::RenaultZoe2:
     case BatteryType::RivianBattery:

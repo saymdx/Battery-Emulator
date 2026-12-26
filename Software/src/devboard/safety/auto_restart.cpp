@@ -5,8 +5,10 @@
 #include "../../communication/contactorcontrol/comm_contactorcontrol.h"
 #include "../../datalayer/datalayer.h"
 #include "../../inverter/INVERTERS.h"
+#include "../espnow/radio_link.h"
 #include "../utils/events.h"
 #include "../utils/logging.h"
+#include "../utils/millis64.h"
 #include "safety.h"
 
 bool user_selected_auto_restart = false;
@@ -216,12 +218,24 @@ bool inverter_talks() {
   if (inverter->interface_type() == InverterInterfaceType::Can) {
     return inverter_detected && datalayer.system.status.CAN_inverter_still_alive > 0;
   }
+  if (inverter->interface_type() == InverterInterfaceType::Radio) {
+    RadioInverterData data;
+    return radio_link.get(data) && radio_link.alive(millis64()) && (data.flags & RadioInverterData::INVERTER_TALKS);
+  }
   return !active(EVENT_MODBUS_INVERTER_MISSING);
 }
 
-// Has logic of its own for all of this
+bool contactors_look_open() {
+  if (contactor_control_enabled) {
+    return datalayer.system.status.contactors_engaged == 0 || datalayer.system.status.contactors_engaged == 2;
+  }
+  return std::abs(datalayer.aggregate.current_dA) < 10 && (!battery || battery->contactors_reported_open());
+}
+
+// The first has logic of its own for all of this, for the second the other board does it
 static bool applies() {
-  return battery && user_selected_battery_type != BatteryType::JkBalancers;
+  return battery && user_selected_battery_type != BatteryType::JkBalancers &&
+         user_selected_battery_type != BatteryType::RadioLink;
 }
 
 bool wait_for_charge_active() {

@@ -428,6 +428,8 @@ struct DATALAYER_SYSTEM_INFO_TYPE {
   /** bool, determines if detailed performance measurement should be shown on webserver */
   bool performance_measurement_active = false;
   bool equipment_stop_active = false;  //Has user enabled equipment stop?
+  bool equipment_stop_here = false;    //Pressed on this board
+  bool equipment_stop_far = false;     //Pressed on the board at the inverter, see radio_link.h
   bool start_precharging = false;      //Is precharge ongoing?
 };
 

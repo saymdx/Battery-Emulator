@@ -1078,6 +1078,10 @@ String raw_settings_processor(const String& var, BatteryEmulatorSettingsStore& s
     return settings.getBool("ESPNOWENABLED") ? "checked" : "";
   }
 
+  if (var == "RADIOCODE") {
+    return settings.getString("RADIOCODE");
+  }
+
   if (var == "ESPNOWMACS") {
     return settings.getString("ESPNOWMACS");
   }
@@ -1866,7 +1870,7 @@ String qnhck_zero_text(uint16_t zero_mV) {
 // What check_temperature_limits() in safety.cpp does
 #define TEMPERATURE_CARD_HTML \
   R"rawliteral(
-        <div class='settings-card needs-hw'><h3>Температури</h3><table class='tt'><tr><th>Батарея<th>Заряд<th>Розряд</tr><tr><td>нижче 5 °C<td>0 А<td>0 А</tr><tr><td>5–10 °C<td>0,05 ємності<td>50 &#37;</tr><tr><td>10–15 °C<td>50 &#37;<td>50 &#37;</tr><tr><td>15–35 °C<td>повний<td>повний</tr><tr><td>35–45 °C<td>20 &#37;<td>повний</tr><tr><td>45–50 °C<td>0 А<td>спадає до 0</tr><tr><td>понад 50 °C<td colspan=2>контактори розмикаються</tr></table><p>0,05 ємності: 5 А для 100 А·год. Відсотки: частка найбільшого струму з налаштувань. Однаково для всіх батарей. Якщо сама батарея дозволяє менше, діє менше.</p></div>
+        <div class='settings-card needs-hw no-radio'><h3>Температури</h3><table class='tt'><tr><th>Батарея<th>Заряд<th>Розряд</tr><tr><td>нижче 5 °C<td>0 А<td>0 А</tr><tr><td>5–10 °C<td>0,05 ємності<td>50 &#37;</tr><tr><td>10–15 °C<td>50 &#37;<td>50 &#37;</tr><tr><td>15–35 °C<td>повний<td>повний</tr><tr><td>35–45 °C<td>20 &#37;<td>повний</tr><tr><td>45–50 °C<td>0 А<td>спадає до 0</tr><tr><td>понад 50 °C<td colspan=2>контактори розмикаються</tr></table><p>0,05 ємності: 5 А для 100 А·год. Відсотки: частка найбільшого струму з налаштувань. Однаково для всіх батарей. Якщо сама батарея дозволяє менше, діє менше.</p></div>
         )rawliteral"
 
 #ifndef SMALL_FLASH_DEVICE

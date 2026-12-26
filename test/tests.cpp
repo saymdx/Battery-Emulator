@@ -4,6 +4,7 @@
 #include "../Software/src/battery/BATTERIES.h"
 #include "../Software/src/charger/CHARGERS.h"
 #include "../Software/src/datalayer/datalayer.h"
+#include "../Software/src/devboard/espnow/radio_link.h"
 #include "../Software/src/devboard/hal/hal.h"
 #include "../Software/src/devboard/safety/safety.h"
 #include "../Software/src/devboard/utils/events.h"
@@ -56,3 +57,6 @@ int main(int argc, char** argv) {
 }
 
 void store_settings_equipment_stop(void) {}
+void store_settings_radio_stop(bool stop) {
+  radio_remote_stop = stop;
+}
