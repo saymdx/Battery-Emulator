@@ -98,7 +98,7 @@ Reported cell count (0 for default)|Кількість елементів для
 Reported module count (0 for default)|Кількість модулів для інвертора (0 = типово)
 Reported cells per module (0 for default)|Елементів у модулі для інвертора (0 = типово)
 Reported voltage level (0 for default)|Рівень напруги для інвертора (0 = типово)
-Reported Ah capacity (0 for default)|Ємність А·год для інвертора (0 = типово)
+Reported Ah capacity (better fill it in)|Ємність А·год для інвертора (бажано вписати)
 Ramp up charge limits gradually|Плавно піднімати ліміт заряду
 Charge power tapering based on SOC|Зменшувати потужність заряду за SOC
 Start tapering at SOC, percent|Зменшувати від SOC, відсотків

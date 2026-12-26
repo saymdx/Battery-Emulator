@@ -31,10 +31,9 @@ class DeyeBOSInverter : public CanInverterProtocol {
   DischargeStop discharge_stop;
   void send_challenge_response(const CAN_frame& challenge, uint32_t response_id);
 
-  /* System description reported in 0x7320. Settings in the web UI override these:
-     modules -> user_selected_inverter_modules, cells per module -> user_selected_inverter_cells_per_module,
-     voltage level -> user_selected_inverter_voltage_level, Ah -> user_selected_inverter_ah_capacity.
-     If no module count is set it is derived from the max design voltage (16 cells x 3.6 V per module). */
+  /* System description reported in 0x7320. The number of modules always follows from the max design voltage
+     (16 cells x 3.6 V per module), whatever is stored for other inverters: 0x4260 has no room for a module above
+     65.5 V. Only the Ah can be set in the web UI, user_selected_inverter_ah_capacity. */
   static const int TOWERS = 1;             // battery towers in parallel (one emulated battery = one tower)
   static const int CELLS_PER_MODULE = 16;  // Deye HV modules are 16S LFP
   static const int VOLTS_PER_MODULE = 51;  // Deye reports 51 V per module as the voltage level

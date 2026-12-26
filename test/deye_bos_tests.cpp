@@ -5,6 +5,7 @@
 
 #include "../Software/src/datalayer/datalayer.h"
 #include "../Software/src/inverter/DEYE-BOS-CAN.h"
+#include "../Software/src/inverter/INVERTERS.h"
 
 void clear_transmitted_frames();
 const std::vector<CAN_frame>& get_transmitted_frames();
@@ -59,4 +60,32 @@ TEST_F(DeyeBosTest, ChallengeIsAnsweredWithTheStartOfItsSha256) {
   for (int i = 0; i < 8; i++) {
     EXPECT_EQ(sent[0].data.u8[i], expected[i]) << "byte " << i;
   }
+}
+
+// 10 modules of 18 cells, 750 V when full. What was stored for another inverter must not get in.
+TEST_F(DeyeBosTest, ModulesFollowFromTheVoltageAndOnlyTheCapacityIsSet) {
+  datalayer.aggregate.max_design_voltage_dV = 7500;
+  datalayer.aggregate.voltage_dV = 7500;
+  user_selected_inverter_modules = 10;
+  user_selected_inverter_cells_per_module = 18;
+  user_selected_inverter_voltage_level = 700;
+  user_selected_inverter_ah_capacity = 174;
+  inverter.update_values();
+  for (unsigned long now = 0; now <= 15000; now += 10) {
+    inverter.transmit_can(now);
+  }
+  user_selected_inverter_modules = 0;
+  user_selected_inverter_cells_per_module = 0;
+  user_selected_inverter_voltage_level = 0;
+  user_selected_inverter_ah_capacity = 0;
+
+  const std::string system = sent_text(0x7320);
+  auto at = [](const std::string& text, int i) {
+    return (int)(uint8_t)text[i] | (int)(uint8_t)text[i + 1] << 8;
+  };
+  EXPECT_EQ(system[2], 13);
+  EXPECT_EQ(system[3], 16);
+  EXPECT_EQ(at(system, 4), 13 * 51);
+  EXPECT_EQ(at(system, 6), 174);
+  EXPECT_EQ(at(sent_text(0x4260), 0), 57600);
 }

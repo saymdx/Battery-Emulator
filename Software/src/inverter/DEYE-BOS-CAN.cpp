@@ -48,22 +48,15 @@ void DeyeBOSInverter::
   const bool discharge_allowed = max_discharge_dA != 0;
 
   // System description (0x7320)
-  int modules = user_selected_inverter_modules;
-  if (modules <= 0) {
-    // 16 cells x 3.6 V = 57.6 V max per module (round to nearest)
-    modules = (datalayer.aggregate.max_design_voltage_dV + 288) / 576;
-    if (modules < 1)
-      modules = 1;
-  }
-  int cells_per_module =
-      user_selected_inverter_cells_per_module > 0 ? user_selected_inverter_cells_per_module : CELLS_PER_MODULE;
-  int voltage_level =
-      user_selected_inverter_voltage_level > 0 ? user_selected_inverter_voltage_level : VOLTS_PER_MODULE * modules;
+  // 16 cells x 3.6 V = 57.6 V max per module (round to nearest)
+  int modules = (datalayer.aggregate.max_design_voltage_dV + 288) / 576;
+  if (modules < 1)
+    modules = 1;
   int ah = user_selected_inverter_ah_capacity > 0 ? user_selected_inverter_ah_capacity : AH_CAPACITY;
   put_u16le(PYLON_7320, 0, TOWERS);
   PYLON_7320.data.u8[2] = (uint8_t)modules;
-  PYLON_7320.data.u8[3] = (uint8_t)cells_per_module;
-  put_u16le(PYLON_7320, 4, (uint16_t)voltage_level);
+  PYLON_7320.data.u8[3] = CELLS_PER_MODULE;
+  put_u16le(PYLON_7320, 4, (uint16_t)(VOLTS_PER_MODULE * modules));
   put_u16le(PYLON_7320, 6, (uint16_t)(ah * TOWERS));
 
   const uint16_t soc = datalayer.aggregate.reported_soc / 100;  // %

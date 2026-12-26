@@ -359,6 +359,13 @@
       display: contents;
     }
 
+    form .if-invcapacity { display: none; }
+    form[data-inverter="4"] .if-invcapacity, form[data-inverter="10"] .if-invcapacity,
+    form[data-inverter="19"] .if-invcapacity, form[data-inverter="26"] .if-invcapacity,
+    form[data-inverter="28"] .if-invcapacity {
+      display: contents;
+    }
+
     form .if-solax { display: none; }
     form[data-inverter="18"] .if-solax {
       display: contents;
@@ -804,8 +811,10 @@
 
         <label>Reported voltage level (0 for default): </label>
         <input name='INVVLEVEL' type='text' value="%INVVLEVEL%" pattern="[0-9]+" />
+        </div>
 
-        <label>Reported Ah capacity (0 for default): </label>
+        <div class="if-invcapacity">
+        <label>Reported Ah capacity (better fill it in): </label>
         <input name='INVCAPACITY' type='text' value="%INVCAPACITY%" pattern="[0-9]+" />
         </div>
 
