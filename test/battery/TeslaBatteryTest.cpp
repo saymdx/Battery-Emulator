@@ -189,6 +189,7 @@ void ExpectNca3YLimits() {
   EXPECT_EQ(datalayer.battery.info.min_design_voltage_dV, 2850);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_mV, 4250);
   EXPECT_EQ(datalayer.battery.info.min_cell_voltage_mV, 2950);
+  EXPECT_EQ(datalayer.battery.info.cell_critical_low_margin_mV, 250);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_deviation_mV, 500);
 }
 
@@ -197,6 +198,7 @@ void ExpectLfpLimits() {
   EXPECT_EQ(datalayer.battery.info.min_design_voltage_dV, 2968);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_mV, 3650);
   EXPECT_EQ(datalayer.battery.info.min_cell_voltage_mV, 2950);
+  EXPECT_EQ(datalayer.battery.info.cell_critical_low_margin_mV, 250);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_deviation_mV, 400);
 }
 
@@ -205,6 +207,7 @@ void ExpectSxLimits() {
   EXPECT_EQ(datalayer.battery.info.min_design_voltage_dV, 2850);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_mV, 4250);
   EXPECT_EQ(datalayer.battery.info.min_cell_voltage_mV, 2950);
+  EXPECT_EQ(datalayer.battery.info.cell_critical_low_margin_mV, 250);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_deviation_mV, 500);
 }
 
@@ -651,6 +654,7 @@ TEST_F(TeslaBatteryTest, BalancingRequestReplacesTheSafetyWindow) {
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_deviation_mV, 600);
   EXPECT_EQ(datalayer.battery.info.min_design_voltage_dV, 2850);
   EXPECT_EQ(datalayer.battery.info.min_cell_voltage_mV, 2950);
+  EXPECT_EQ(datalayer.battery.info.cell_critical_low_margin_mV, 250);
   EXPECT_EQ(datalayer.battery.status.max_charge_power_W, 1500u);
 
   datalayer.battery_settings.user_requests_balancing = false;
@@ -1682,6 +1686,8 @@ TEST_F(TeslaBatteryTest, ModelSXKeepsItsLimitsWithTheDefaultChassis) {
   EXPECT_EQ(datalayer.battery.info.chemistry, battery_chemistry_enum::NCA);
   EXPECT_EQ(datalayer.battery.info.max_design_voltage_dV, 4600);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_mV, 4250);
+  EXPECT_EQ(datalayer.battery.info.min_cell_voltage_mV, 2950);
+  EXPECT_EQ(datalayer.battery.info.cell_critical_low_margin_mV, 250);
 }
 
 // ---- 0x352 without mux: every full energy, whatever its two lowest bits ----

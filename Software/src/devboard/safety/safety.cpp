@@ -17,7 +17,7 @@ static bool battery_empty_event_fired = false;
 // Some inverters take a while to boot and start sending CAN. Suppress the
 // inverter-missing error during this startup window (measured from power-on).
 #define INVERTER_STARTUP_GRACE_MS 300000  // 300 s
-#define CELL_CRITICAL_MV 100              // If cells go this much outside design voltage, shut battery down!
+#define CELL_CRITICAL_MV 100              // If cells go this much above design voltage, shut battery down!
 #define LOWEST_ALLOWED_CELLVOLTAGE_RECOVERY_CHARGE_MV 2000  //If cells are below this, recovery charge not allowed
 #define HYSTERESIS_OFFSET_DV 20
 #define ZERO_CURRENT_TOLERANCE_DA 1      // A request for 0 A is ignored when more than 0.1 A flows
@@ -257,7 +257,7 @@ static void check_cell_voltages(DATALAYER_BATTERY_TYPE& pack, uint8_t number) {
     pack.status.max_discharge_power_W = 0;
   }
   //Cell CRITICAL undervoltage. critical latching error without automatic reset. Requires user action to inspect battery.
-  if (pack.status.cell_min_voltage_mV <= (pack.info.min_cell_voltage_mV - CELL_CRITICAL_MV)) {
+  if (pack.status.cell_min_voltage_mV <= (pack.info.min_cell_voltage_mV - pack.info.cell_critical_low_margin_mV)) {
     set_event(EVENT_CELL_CRITICAL_UNDER_VOLTAGE, 0, number);
   }
 }

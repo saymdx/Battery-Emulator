@@ -161,10 +161,10 @@ class TeslaBattery : public CanBattery {
   static const int MAX_CELL_DEVIATION_LFP = 400;      //LED turns yellow on the board if mv delta exceeds this value
   static const int MAX_CELL_VOLTAGE_NCA_NCM =
       4250;  //Battery is put into emergency stop if one cell goes over this value
-  static const int MIN_CELL_VOLTAGE_NCA_NCM =
-      2950;                                      //Battery is put into emergency stop if one cell goes below this value
+  static const int MIN_CELL_VOLTAGE_NCA_NCM = 2950;  //No discharge below this
   static const int MAX_CELL_VOLTAGE_LFP = 3650;  //Battery is put into emergency stop if one cell goes over this value
-  static const int MIN_CELL_VOLTAGE_LFP = 2950;  //No discharge below this, the contactors open 100 mV lower
+  static const int MIN_CELL_VOLTAGE_LFP = 2950;  //No discharge below this
+  static const int CELL_CRITICAL_LOW_MARGIN = 250;  //The contactors open at 2.70 V: a reserve to wait for the grid
 
   DATALAYER_BATTERY_TYPE* datalayer_battery;
 
