@@ -196,7 +196,7 @@ void ExpectLfpLimits() {
   EXPECT_EQ(datalayer.battery.info.max_design_voltage_dV, 3880);
   EXPECT_EQ(datalayer.battery.info.min_design_voltage_dV, 2968);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_mV, 3650);
-  EXPECT_EQ(datalayer.battery.info.min_cell_voltage_mV, 2800);
+  EXPECT_EQ(datalayer.battery.info.min_cell_voltage_mV, 2950);
   EXPECT_EQ(datalayer.battery.info.max_cell_voltage_deviation_mV, 400);
 }
 

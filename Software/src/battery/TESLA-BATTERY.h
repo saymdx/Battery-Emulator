@@ -164,7 +164,7 @@ class TeslaBattery : public CanBattery {
   static const int MIN_CELL_VOLTAGE_NCA_NCM =
       2950;                                      //Battery is put into emergency stop if one cell goes below this value
   static const int MAX_CELL_VOLTAGE_LFP = 3650;  //Battery is put into emergency stop if one cell goes over this value
-  static const int MIN_CELL_VOLTAGE_LFP = 2800;  //Battery is put into emergency stop if one cell goes below this value
+  static const int MIN_CELL_VOLTAGE_LFP = 2950;  //No discharge below this, the contactors open 100 mV lower
 
   DATALAYER_BATTERY_TYPE* datalayer_battery;
 
